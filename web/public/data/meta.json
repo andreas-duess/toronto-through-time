@@ -11,16 +11,18 @@
   "apartment",
   "permit",
   "massing",
+  "era",
   "estimate"
  ],
  "firstYear": 1793,
  "lastYear": 2026,
  "countsByTier": {
-  "landmark": 1411,
-  "heritage": 4832,
-  "apartment": 2479,
+  "landmark": 1410,
+  "heritage": 3567,
+  "apartment": 2030,
   "permit": 6233,
   "massing": 1701,
-  "estimate": 93644
+  "era": 80968,
+  "estimate": 14391
  }
 }

@@ -21,7 +21,7 @@ year, without the building coming down. The parts of an outline that stand today
   height    not read from the plans. HEIGHTS by material: an assumption.
 
 Today's buildings whose own year is only an estimate, but which sit on built ground on the plans,
-are taken as standing since the first of those plans; build.py picks that up from
+are taken as standing since the first of those plans (not before their era on the City's parcel map); build.py picks that up from
 data/interim/plan_years.csv, so run build.py again after the first run of this.
 
 Run after plans.py, build.py and streets.py: uv run --with rasterio pipeline/lost.py
@@ -54,7 +54,8 @@ MIN_M2 = 15
 CELL_M, REACH_M = 300, 45   # squares the plans are fitted in, and how far they may be moved
 ROAD_HALF_M = 6   # half the width of a street that buildings are kept off
 COVERED_M = 60    # a plan covers a place if it shows a building this near
-ESTIMATE = 5      # build.py's tier for a year that is only an estimate
+ERA, ESTIMATE = 5, 6   # build.py's tiers for a year that is only an estimate (within an era from the parcel map, or not)
+ERA_STARTS = [1901, 1916, 1931, 1946]  # build.py's ERAS before 1961; earlier is "Pre-1901"
 LOW_M = 15        # a taller undated building is not taken for the one on the plans
 ISLAND_MAX_M2 = 2500
 NEAR_M = 200
@@ -81,7 +82,11 @@ def todays_buildings():
     xy = (pos[:, :2].astype(float) + meta["origin"])[np.repeat(ok, counts)]
     rings = shapely.linearrings(xy, indices=np.repeat(np.arange(ok.sum()), counts[ok]))
     heights = np.frombuffer((OUT / "heights.bin").read_bytes(), "<f4")
-    g = gpd.GeoDataFrame({"year": years[ok], "estimate": (tiers[ok] == ESTIMATE) & (heights[ok] <= LOW_M)},
+    era = tiers[ok] == ERA
+    # the first year of a building's era on the parcel map; it was not standing before
+    starts = np.array([0] + ERA_STARTS)[np.searchsorted(ERA_STARTS, years[ok], side="right")]
+    g = gpd.GeoDataFrame({"year": years[ok], "estimate": ((tiers[ok] == ESTIMATE) | era) & (heights[ok] <= LOW_M),
+                          "era_start": np.where(era, starts, 0)},
                          geometry=shapely.polygons(rings), crs=4326).to_crs(UTM)
     g["geometry"] = shapely.make_valid(g.geometry.values)
     return g, tuple(meta["origin"])
@@ -311,7 +316,7 @@ if __name__ == "__main__":
     undated = today.estimate.values & (today.year.values <= 1960)
     for k in range(len(years) - 1, -1, -1):
         on_plan = covered(tgeom, geoms[k]) >= BUILT_ON
-        run = undated & on_plan & ((since == k + 1) | (k == len(years) - 1))
+        run = undated & on_plan & (years[k] >= today.era_start.values) & ((since == k + 1) | (k == len(years) - 1))
         since[run] = k
     log(f"today's undated buildings found on the plans: {(since >= 0).sum():,}")
 

@@ -8,8 +8,14 @@ Year sources, best first (the tier number is stored per building):
   3 permit     "New Building" permits, 2001 onwards
   4 massing    first year the building shows up in the city's yearly 3D
                massing model (2018 onwards; 2017 is the baseline)
-  5 estimate   everything else: 2021 census construction periods for the
+  5 era        the City's 2003 map of construction dates by parcel (Fortin 2022,
+               data/raw/construction_dates/): the era is the map's, the year
+               within it an estimate as for tier 6
+  6 estimate   everything else: 2021 census construction periods for the
                neighbourhood, ordered by the dates of nearby dated buildings
+The era map is taken as true. A year from tiers 1, 2 and 4 or an estimate outside the
+parcel's era is moved into it (apply_era). Landmarks, permits, years after 2003 (the
+map's date) and buildings too tall for the era keep their year.
 data/manual/sites.csv then sets one documented year for every building inside a site (Fort York).
 
 Run: uv run pipeline/build.py
@@ -41,8 +47,8 @@ UTM = "EPSG:26917"
 ORIGIN = (-79.39, 43.66)  # the web map draws positions as offsets from here
 FIRST_YEAR = 1793
 LAST_YEAR = 2026
-TIERS = ["landmark", "heritage", "apartment", "permit", "massing", "estimate"]
-MASSING, ESTIMATE = 4, 5
+TIERS = ["landmark", "heritage", "apartment", "permit", "massing", "era", "estimate"]
+MASSING, ERA, ESTIMATE = 4, 5, 6
 BASELINE = 2017  # oldest massing snapshot with the same schema as today's
 TALL = 20  # metres; about six storeys
 
@@ -63,6 +69,18 @@ CENSUS_PERIODS = [  # label in the neighbourhood profile -> (first year, last ye
     ("2016 to 2021", (2016, 2021)),
 ]
 LAST_HOUSE_PERIOD = 3  # houses have reliable permits from 2001, towers do not
+
+ERA_FILE = RAW / "construction_dates" / "Property_Boundaries_Construction_Date.shp"
+ERAS = {  # era on the City's 2003 parcel map -> (first year, last year)
+    "Pre-1901": (FIRST_YEAR, 1900),
+    "1901-1915": (1901, 1915),
+    "1916-1930": (1916, 1930),
+    "1931-1945": (1931, 1945),
+    "1946-1960": (1946, 1960),
+    "1961-1975": (1961, 1975),
+    "1976-2003": (1976, 2003),
+}
+ERA_MAP_YEAR = 2003  # a building dated later than the map replaced what the map shows
 
 
 def log(*a):
@@ -625,7 +643,7 @@ def apply_names(b, ap):
     # the guess gives way to the record. (An addition built later is then dated too early.)
     # Only within 200 m: a name can stand for a chain of shops across the city.
     cx, cy = b.geometry.centroid.x, b.geometry.centroid.y
-    rec = b[b.name.notna() & (b.tier < ESTIMATE)]
+    rec = b[b.name.notna() & (b.tier < ERA)]
     rec = pd.DataFrame({"name": rec.name, "rx": cx[rec.index], "ry": cy[rec.index], "ryear": rec.year, "rtier": rec.tier})
     gue = b[b.name.notna() & (b.tier == ESTIMATE)]
     pairs = pd.DataFrame({"i": gue.index, "name": gue.name, "x": cx[gue.index], "y": cy[gue.index]}).merge(rec, on="name")
@@ -657,6 +675,75 @@ def apply_plans(b):
     log(f"  on the fire insurance plans earlier than estimated: {len(hit):,} buildings")
 
 
+def first_year_for_height(height):
+    """The earliest year too_tall_for_year allows for a building of this height."""
+    return np.select([height > 110, height > 60, height > 45], [1967, 1950, 1905], FIRST_YEAR)
+
+
+def apply_era(b):
+    """The City's 2003 map of construction dates by parcel, taken as true. Each building takes the
+    era of the parcel under its largest part. Within the era:
+      - an estimate already inside it keeps its year;
+      - an estimate outside it takes the distance-weighted median year of the 8 nearest buildings
+        on record in the same era, scattered by up to three years;
+      - a year on record (tiers 1 to 4) outside it moves to the nearer end of the era.
+    Either way the tier becomes ERA. Not changed: landmarks, years after the map (a building put
+    up since replaced what the map shows), parcels the map gives to roads, and buildings too tall
+    for every year of their era (a kept facade in front of a tower)."""
+    p = gpd.read_file(ERA_FILE, columns=["Class_name"], bbox=tuple(b.total_bounds))
+    p = p[p.Class_name.isin(ERAS)]
+    cen = gpd.GeoDataFrame(geometry=b.geometry.centroid, crs=UTM)
+    era = gpd.sjoin(cen, p, predicate="within").groupby(level=0).Class_name.first()
+    era = era.reindex(b.index)
+    biggest = (pd.DataFrame({"group": b.group, "era": era, "area": b.geometry.area})
+               .dropna().sort_values("area", ascending=False).drop_duplicates("group").set_index("group").era)
+    b["era"] = b.group.map(biggest)
+    lo = b.era.map(lambda e: ERAS[e][0] if isinstance(e, str) else np.nan)
+    hi = b.era.map(lambda e: ERAS[e][1] if isinstance(e, str) else np.nan)
+    height = (b.top - b.base).values
+    lo_ok = np.maximum(lo, np.where(b.church, FIRST_YEAR, first_year_for_height(height)))
+    b["era_hi"] = hi
+
+    # (permits start in 2001: a new building then may be newer than what the 2003 map was drawn from)
+    use = b.era.notna() & (b.tier > 0) & (b.tier != 3) & (b.year <= ERA_MAP_YEAR) & (lo_ok <= hi)
+    log(f"  on the era map: {b.era.notna().sum():,} of {len(b):,} polygons; "
+        f"too tall for their era: {(b.era.notna() & (lo_ok > hi)).sum():,}")
+    outside = use & ((b.year < lo_ok) | (b.year > hi))
+    recorded = use & outside & (b.tier < ERA)
+    guessed = use & (b.tier == ESTIMATE)
+    moved = guessed & outside
+    log(f"  years on record outside their era, moved into it: "
+        f"{ {TIERS[int(t)]: int(n) for t, n in b.tier[recorded].value_counts().sort_index().items()} }")
+    log(f"  estimates: {(guessed & ~outside).sum():,} inside their era, {moved.sum():,} moved into it")
+
+    b.loc[recorded, "year"] = np.clip(b.year[recorded], lo_ok[recorded], hi[recorded])
+    scatter = (b.index.values * 2654435761 % 7) - 3
+    for name, (y0, y1) in ERAS.items():
+        here = moved & (b.era == name)
+        if not here.any():
+            continue
+        src = b[(b.tier <= MASSING) & b.year.between(y0, y1) & ~recorded]
+        if len(src):
+            k = min(8, len(src))
+            dist, idx = cKDTree(np.c_[src.geometry.centroid.x, src.geometry.centroid.y]).query(
+                np.c_[cen.geometry.x[here], cen.geometry.y[here]], k=k)
+            dist, idx = dist.reshape(len(dist), -1), idx.reshape(len(idx), -1)
+            years, weight = src.year.values[idx], 1 / (dist + 30)
+            order = np.argsort(years, axis=1)
+            years, weight = np.take_along_axis(years, order, 1), np.take_along_axis(weight, order, 1)
+            half = (np.cumsum(weight, 1) >= weight.sum(1, keepdims=True) / 2).argmax(1)
+            est = years[np.arange(len(years)), half] + scatter[here.values]
+        else:
+            est = np.full(here.sum(), (y0 + y1) / 2)
+        b.loc[here, "year"] = np.round(np.clip(est, lo_ok[here], hi[here]))
+    b.loc[recorded | guessed, "tier"] = ERA
+    # stacked parts of one building share the year of its largest part
+    first = b[b.tier == ERA].assign(area=b.geometry.area).sort_values("area", ascending=False) \
+        .drop_duplicates("group").set_index("group").year
+    same = (b.tier == ERA) & b.group.isin(first.index)
+    b.loc[same, "year"] = b.group[same].map(first)
+
+
 def hold_until_dry(b):
     """An estimated year cannot be earlier than the land: where the old maps show water under a
     building, its year is held back to the first map that shows land (pipeline/water.py). Not on
@@ -668,8 +755,9 @@ def hold_until_dry(b):
     for year, nxt in zip(steps, steps[1:] + [water.MODERN_FADE[1]]):
         shapely.prepare(frames[year])
         since[shapely.contains(frames[year], cen)] = nxt
-    late = (b.tier == ESTIMATE).values & (b.year.values < since) & ~shapely.contains(water.to_utm(water.ISLAND_ZONE), cen)
-    b.loc[late, "year"] = since[late]
+    late = b.tier.isin([ERA, ESTIMATE]).values & (b.year.values < since) & ~shapely.contains(water.to_utm(water.ISLAND_ZONE), cen)
+    # (an era from the parcel map is kept: at most its last year)
+    b.loc[late, "year"] = np.fmin(since[late], b.era_hi.values[late])
     log(f"  estimated years held back until the ground was dry land: {late.sum():,}")
 
 
@@ -787,6 +875,7 @@ if __name__ == "__main__":
     assign_massing(b, old)
     estimate_rest(b)
     apply_plans(b)
+    apply_era(b)
     hold_until_dry(b)
     apply_sites(b)
     apply_names(b, ap)

@@ -55,9 +55,12 @@ Toronto has no public year-built record, so `pipeline/build.py` takes the best
 source that covers each building: named landmarks (Wikidata and
 `data/manual/landmarks.csv`), the Heritage Register, the apartment building
 registration, new-building permits since 2001, the first yearly 3D massing
-snapshot the building appears in (2018 on), and for the remaining 86% an
-estimate from 2021 census construction periods and the dates of nearby
-buildings. `web/public/sources.html` has the full list with licences.
+snapshot the building appears in (2018 on), and the City's 2003 map of
+construction periods by property (Fortin 2022, CC BY-NC 4.0; seven periods from
+before 1901 to 2003). The era map is taken as true: register and apartment years
+outside a property's period move into it. Within the period, and for the 13% the
+map does not cover, the year is an estimate from 2021 census construction
+periods and the dates of nearby buildings. `web/public/sources.html` has the full list with licences.
 
 ## Hand-built landmarks
 

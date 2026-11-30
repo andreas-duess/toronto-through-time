@@ -46,6 +46,7 @@ const TIER_COLORS = {
   apartment: [123, 104, 174],
   permit: [230, 159, 0],
   massing: [204, 102, 119],
+  era: [196, 170, 130],
   estimate: [200, 200, 200],
 };
 const TIER_LABELS = {
@@ -54,6 +55,7 @@ const TIER_LABELS = {
   apartment: "The year is from the city's apartment records.",
   massing: "Built since 2016. The year is when it first showed up in the city's 3D model.",
   permit: "The year is from its building permit.",
+  era: "The period is from the city's 2003 map of when each property was built. The year within it is a best guess.",
   estimate: "Best guess, from the age of the area and the buildings around it.",
 };
 
@@ -1707,7 +1709,7 @@ function buildingCard(i) {
   const tier = meta.tiers[tiers[i]];
   const named = names[i];
   const rows = [
-    [tier === "estimate" ? "Built about" : "Built", years[i]],
+    [tier === "estimate" || tier === "era" ? "Built about" : "Built", years[i]],
     ["How we know", TIER_LABELS[tier]],
     ["Height", `${Math.round(heights[i] + (roofRise.get(i) ?? 0))} m`],
   ];

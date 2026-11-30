@@ -15,7 +15,7 @@
 <p>A proof of concept covering the old City of Toronto (the pre-1998 boundary). The map shows the buildings that stand today, each appearing in the year it was built. Buildings that were demolished are not shown.</p>
 
 <h2>Where each building's year comes from</h2>
-<p>Toronto publishes no year-built record for its buildings, so each building takes its year from the best source that covers it, in this order. The "Data quality" button colours the map by source.</p>
+<p>Toronto publishes no year-built record for its buildings, only a map of construction periods from 2003, so each building takes its year from the best source that covers it, in this order. The "Data quality" button colours the map by source.</p>
 <table>
 <tr><th>Source</th><th>What it gives</th></tr>
 <tr><td>Named landmarks</td><td>Wikidata inception or opening dates for buildings, plus a short hand-checked list (<code>data/manual/landmarks.csv</code>) that corrects or adds well-known buildings.</td></tr>
@@ -23,6 +23,7 @@
 <tr><td>Apartment registration</td><td>RentSafeTO Apartment Building Registration, year built. Rental buildings of three or more storeys and ten or more units.</td></tr>
 <tr><td>Building permits</td><td>City of Toronto cleared and active permits for a new building, 2001 onwards. The year is the completion date, capped at two years after issue for houses and five for larger buildings, because many permits are closed long after the work ends.</td></tr>
 <tr><td>3D massing model</td><td>The first yearly snapshot of the City's 3D Massing model (2017 to 2025) in which the building appears. 2017 is the baseline, so this dates buildings from 2018 on.</td></tr>
+<tr><td>City construction-date map</td><td>The City of Toronto's 2003 map of construction dates by property, put on the 2021 property lines by Marcel Fortin (University of Toronto Map &amp; Data Library, 2022). It gives each property one of seven periods: before 1901, 1901-1915, 1916-1930, 1931-1945, 1946-1960, 1961-1975 and 1976-2003. A building takes the period of the property under it, and the period is taken as true: a year from the Heritage Register or the apartment records that falls outside it moves to the nearer end of the period. Inside the period the year is an estimate, as below; one that falls outside takes the typical year of the nearest buildings on record from the same period. Not changed: named landmarks, permits, years after 2003 (built since the map), properties the map shows as road, and buildings too tall for any year of their period (an old front kept on a tower).</td></tr>
 <tr><td>Estimate</td><td>Everything else. The 2021 Census counts dwellings by period of construction for each neighbourhood. Dwellings already explained by dated buildings are taken out, and the rest are handed to undated buildings from newest to oldest, ordered by the dates of the nearest dated buildings. Buildings left over are older than 1961 and take the typical year of their dated neighbours. Estimates are good to about a decade; the pre-1961 ones are scattered by up to three years either way so that a block of similar houses does not appear in a single year.</td></tr>
 </table>
 
@@ -69,6 +70,7 @@
 <tr><td>City of Toronto, Apartment Building Registration</td><td>Year built</td><td>Open Government Licence - Toronto</td></tr>
 <tr><td>City of Toronto, Building Permits (cleared and active)</td><td>New buildings since 2001</td><td>Open Government Licence - Toronto</td></tr>
 <tr><td>City of Toronto, Address Points</td><td>Locating permits and apartment buildings; street addresses</td><td>Open Government Licence - Toronto</td></tr>
+<tr><td>Fortin, Marcel, 2022, "<a href="https://doi.org/10.5683/SP3/UCAWTY">Toronto Building Construction Dates (Pre-1901 - 2003)</a>", Borealis, V1. Map &amp; Data Library, University of Toronto, from the City of Toronto's 2003 map</td><td>Period of construction by property</td><td>CC BY-NC 4.0</td></tr>
 <tr><td>City of Toronto, Neighbourhood Profiles 2021 (Statistics Canada, 2021 Census)</td><td>Dwellings by period of construction</td><td>Open Government Licence - Toronto; Statistics Canada Open Licence</td></tr>
 <tr><td>City of Toronto, Neighbourhoods and Former Municipality Boundaries</td><td>Neighbourhood and old-city outlines</td><td>Open Government Licence - Toronto</td></tr>
 <tr><td><a href="https://mdl.library.utoronto.ca/node/42410">Historical Hydrography of Toronto</a>, Map &amp; Data Library, University of Toronto</td><td>Water and marsh in 1834 and 1851 (whole harbour); downtown shore in 1857, 1872 and 1878</td><td>Open, citation required</td></tr>

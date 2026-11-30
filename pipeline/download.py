@@ -1,4 +1,4 @@
-"""Download the raw inputs from the City of Toronto open data portal into data/raw/.
+"""Download the raw inputs, most from the City of Toronto open data portal, into data/raw/.
 
 Files that already exist are skipped. Run: uv run pipeline/download.py
 """
@@ -40,6 +40,13 @@ BY_NAME = {
     "green_spaces.geojson": ("green-spaces", "4326.geojson"),
     # land cover from satellite images and lidar, for today's trees (pipeline/trees.py); 440 MB
     "landcover_2018.zip": ("forest-and-land-cover", "2018 Tree Canopy Study Geodatabase"),
+}
+# local file name -> direct URL, for sources outside the city's portal
+DIRECT = {
+    # Fortin, Marcel, 2022, "Toronto Building Construction Dates (Pre-1901 - 2003)",
+    # https://doi.org/10.5683/SP3/UCAWTY, Borealis (CC BY-NC 4.0): the City's 2003 map of
+    # construction dates by parcel, on the 2021 parcels; 83 MB
+    "construction_dates.zip": "https://borealisdata.ca/api/access/datafile/330146",
 }
 
 
@@ -126,6 +133,8 @@ if __name__ == "__main__":
         fetch(name, resource_url(rid))
     for name, (package, part) in BY_NAME.items():
         fetch(name, package_resource_url(package, part))
+    for name, url in DIRECT.items():
+        fetch(name, url)
     for name, query in OVERPASS.items():
         fetch_overpass(name, query)
     for archive in RAW.glob("*.zip"):
