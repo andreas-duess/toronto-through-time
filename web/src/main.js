@@ -289,8 +289,10 @@ function pearsonLayer() {
 }
 
 // The districts outside the old city (districts.js): their buildings and roofs cell by cell, for
-// the part of the map in view, from DISTRICT_ZOOM in; their streets and parks as map layers.
-const DISTRICT_ZOOM = 11.5;
+// the part of the map in view, from DISTRICT_ZOOM in (their roofs from DISTRICT_ROOF_ZOOM, too small
+// to see further out and the dearest part to draw); their streets and parks as map layers.
+const DISTRICT_ZOOM = 10;
+const DISTRICT_ROOF_ZOOM = 11.5;
 let districts = [];
 // the cells drawn, by layer name, for the card of a building that is clicked
 const districtShown = new Map();
@@ -343,7 +345,7 @@ function districtLayers(withTrees) {
       sunDirection: sun.direction,
       extensions: [riseExtension],
     }),
-    ...(c.roofs ? [new SimpleMeshLayer({
+    ...(c.roofs && map.getZoom() >= DISTRICT_ROOF_ZOOM ? [new SimpleMeshLayer({
       id: `district-roofs-${c.id}`,
       beforeId: before,
       data: c.roofs,
