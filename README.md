@@ -33,8 +33,8 @@ uv run --with rasterio pipeline/lost.py    # lost buildings; then run build.py, 
 uv run --with rasterio --with pyogrio --with scipy pipeline/trees.py   # today's trees, from the city's canopy study
 uv run pipeline/tracks.py      # streetcar tracks, for the live streetcars
 uv run --no-project --python 3.12 --with fiona --with geopandas --with pyproj pipeline/shapes.py --area ETOBICOKE   # then:
-uv run pipeline/district.py ETOBICOKE   # a district outside the old city, as it stands today (web/public/data/d/etobicoke/)
-for d in YORK "NORTH YORK" "EAST YORK" SCARBOROUGH; do uv run pipeline/district.py "$d" --ground; done   # streets and parks only, from 1998
+uv run --with rasterio --with pyogrio --with scipy pipeline/district.py ETOBICOKE   # a district outside the old city, dated (web/public/data/d/etobicoke/)
+# and the same for YORK, "NORTH YORK", "EAST YORK" and SCARBOROUGH (shapes.py --area first for each)
 uv run pipeline/chargers.py    # EV charging stations (needs ~/.config/secrets/NLR_API_KEY)
 uv run pipeline/airports.py    # runways and terminals of Pearson and the Island airport, for the live aircraft
 uv run --no-project --python 3.12 --with fiona --with geopandas --with pyproj pipeline/pearson.py   # Pearson's buildings from Mississauga's 3D model
@@ -126,9 +126,11 @@ old Trinity College), `island.csv` (the research behind the Island rows). `place
 
 ## The rest of the city, and keeping it current
 
-Etobicoke, York, North York, East York and Scarborough are drawn as they stand today
-(`web/public/data/d/<district>/`): streets and parks from 1998, buildings at the last year. They
-have no history. To bring them up to date, about twice a year:
+Etobicoke, York, North York, East York and Scarborough (`web/public/data/d/<district>/`) have
+their buildings dated as the old city's are (`build.date_buildings`: the records, the City's 2003
+era map, the census) and their streets dated from the buildings along them. Nothing lost is drawn
+there (no fire insurance plans are read), and there is no forest or old shore; parks show in every
+year. To bring them up to date, about twice a year:
 
 ```sh
 # 1. the City's newest 3D massing (outline and multipatch editions) into data/raw: add the new

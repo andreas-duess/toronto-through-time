@@ -1,18 +1,23 @@
 """A former municipality outside the old city, for the web page: web/public/data/d/<name>/.
 
 The old city has its whole history on the map. The others (Etobicoke, York, North York, East
-York, Scarborough) joined Toronto in 1998 and are drawn from then on at most: there are no fire
-insurance plans read for them and few building dates. This writes a district as it stands today:
-its buildings with their real shapes (pipeline/shapes.py --area NAME, run first), sloped roofs on
-its houses, its streets and its parks.
+York, Scarborough) joined Toronto in 1998. There are no fire insurance plans read for them, so
+nothing that is gone is drawn, but today's buildings are dated as the old city's are
+(build.date_buildings: the records, the City's 2003 map of construction periods, the census) and
+rise in their years. This writes a district: its buildings with their real shapes
+(pipeline/shapes.py --area NAME, run first), sloped roofs on its houses, its streets dated from the
+buildings along them as pipeline/streets.py dates the old city's, and its parks (in every year).
 
 The page loads a district piece by piece as the view reaches it, so it is cut into square cells
 of CELL_M metres, one file each (cell.<n>.bin, gzip), and an index:
-  index.json: {name, from (first year shown), origin, cells: [{file, box: [w, s, e, n], buildings}]}
-  a cell: four uint32 (buildings, corners, roofs, 0), then for the buildings corner counts,
+  index.json: {name, ground (first street year), from (first building year), origin, box,
+    countsByTier, standing (buildings standing in each year from build.FIRST_YEAR),
+    cells: [{file, box: [w, s, e, n], buildings}], trees}
+  a cell: four uint32 (buildings, corners, roofs, 1), then for the buildings corner counts,
     heights, bases (dm) and years, all uint16; the corners as pipeline/pack.py packs positions;
-    the roofs' middles packed the same way, and their five uint16 each as build.write_roofs has them
-  streets.json: lines with kind (as streets.json has it) and name
+    the roofs' middles packed the same way, and their five uint16 each as build.write_roofs has them;
+    last a uint8 per building, its tier (build.TIERS). (The fourth number is 1 when the tiers are there.)
+  streets.json: lines with kind (as streets.json has it), name and year (y)
   parks.json: polygons
   cell.<n>.json: {"a": [street address of each building, "" if none], "n": {building: name}}, fetched
     when a building of the cell is clicked. Addresses are the City's address points; names are
@@ -50,21 +55,21 @@ def cell_file(b, roof_of, middle, info):
     coords, ring_of = shapely.get_coordinates(rings, return_index=True)
     counts = np.bincount(ring_of, minlength=len(b))
     assert counts.max() < 65536
-    parts = [np.array([len(b), len(coords), len(roof_of), 0], "<u4").tobytes(),
+    parts = [np.array([len(b), len(coords), len(roof_of), 1], "<u4").tobytes(),
              counts.astype("<u2").tobytes(), pack.decimetres(b.top - b.base).tobytes(), pack.decimetres(b.base).tobytes(),
              b.year.to_numpy("<u2").tobytes(), np.ascontiguousarray(pack.deltas(coords - build.ORIGIN)).tobytes()]
     if len(roof_of):
         packed = np.column_stack([np.round(info[:, :4] * 100), np.round(info[:, 4] / np.pi * 65535)])
         parts += [roof_of.astype("<u4").tobytes(), np.ascontiguousarray(pack.deltas(middle - build.ORIGIN)).tobytes(), packed.astype("<u2").tobytes()]
+    parts.append(b.tier.to_numpy("u1").tobytes())
     return gzip.compress(b"".join(parts), 9, mtime=0)
 
 
 JOINED = 1998     # the year the six municipalities became one city
 
 
-def names_and_addresses(b):
+def names_and_addresses(b, ap):
     """For each building its street address ("" if none) and its name (None if none)."""
-    ap = build.load_address_points()
     pts = gpd.GeoDataFrame(ap[["address"]], geometry=gpd.points_from_xy(ap.lon, ap.lat), crs=4326).to_crs(build.UTM)
     address = gpd.sjoin(pts, b[["geometry"]], predicate="within").groupby("index_right").address.first().reindex(b.index).fillna("")
     named = [e for e in json.loads((RAW / "osm" / "named_city.json").read_text())["elements"] if "bounds" in e]
@@ -80,6 +85,24 @@ def names_and_addresses(b):
     at = pd.DataFrame({"address": address, "name": name})
     same = at[(at.address != "") & at.name.notna()].groupby("address").name.first()
     return address, name.fillna(address.map(same))
+
+
+def dated_streets(limits, b):
+    """The district's streets, each segment with a year estimated from the buildings along and
+    around it, as pipeline/streets.py does for the old city (without the old maps of the town)."""
+    s = streets_.load_segments(limits)
+    cen = b.geometry.centroid
+    year = streets_.from_buildings(s, np.c_[cen.x, cen.y], b.year.values.astype(float), b.tier.values)
+    same, every = streets_.neighbours(s)
+    year = streets_.no_holes(year, same, every)
+    # (not data/manual/street_years.csv: its rows are the old city's stretches of a street)
+    year = np.where(np.isnan(year), TODAY, year)
+    dry = streets_.dry_since(s.geometry.values)
+    late = dry > year
+    year[late] = dry[late]
+    s["year"] = np.clip(np.round(year), build.FIRST_YEAR, build.LAST_YEAR).astype(int)
+    s["geometry"] = s.geometry.intersection(limits).values
+    return s[~s.geometry.is_empty]
 
 
 def tree_files(area, b, out):
@@ -121,7 +144,10 @@ if __name__ == "__main__":
         limits = limits[limits.AREA_NAME == area].to_crs(build.UTM).geometry.iloc[0]
     else:
         b, limits = build.load_buildings(area)
-        b["year"] = TODAY          # as it stands today; years from 1998 on are a later step
+        ap = build.load_address_points()
+        build.date_buildings(b, limits, ap, area)
+        b["year"] = b.year.clip(build.FIRST_YEAR, build.LAST_YEAR).astype(int)
+        b["tier"] = b.tier.astype(int)
         # An outline in several pieces becomes several outlines. Written as one it has no outer ring,
         # so no corners, and the page then draws every building after it in the cell from the wrong corners.
         b = b.explode(index_parts=False).reset_index(drop=True)
@@ -133,7 +159,7 @@ if __name__ == "__main__":
         roof_at = np.full(len(b), -1)
         roof_at[roof_of] = np.arange(len(roof_of))
         n_buildings, n_roofs = len(b), len(roof_of)
-        address, name = names_and_addresses(b)
+        address, name = names_and_addresses(b, ap)
         if "--no-trees" not in sys.argv:
             tree_cells, n_trees = tree_files(area, b, out)
 
@@ -152,15 +178,19 @@ if __name__ == "__main__":
             cells.append({"file": f"cell.{n}.bin", "box": [round(w, 5), round(s_, 5), round(e, 5), round(nn, 5)], "buildings": len(mine)})
 
     # Streets: the City's centreline inside the district, by kind, one line (or several) per street
-    # name. They are today's streets, shown from the year the district joined the city: a street
-    # laid out since then is on the map too early.
-    centre = gpd.read_file(RAW / "centreline.gpkg").to_crs(build.UTM)
-    centre = centre[centre.intersects(limits)]
-    centre["kind"] = centre.FEATURE_CODE_DESC.map(streets_.KINDS)
-    centre = centre[centre.kind.notna()]
-    lines = gpd.GeoDataFrame({"kind": centre.kind.astype(int), "name": centre.LINEAR_NAME_FULL.fillna("")},
-                             geometry=centre.geometry.intersection(limits).values, crs=build.UTM)
-    lines = lines[~lines.geometry.is_empty].dissolve(["name", "kind"]).reset_index()
+    # name and year. With buildings they are dated from them; without (--ground), today's streets
+    # are shown from the year the district joined the city.
+    if ground_only:
+        centre = gpd.read_file(RAW / "centreline.gpkg").to_crs(build.UTM)
+        centre = centre[centre.intersects(limits)]
+        centre["kind"] = centre.FEATURE_CODE_DESC.map(streets_.KINDS)
+        centre = centre[centre.kind.notna()]
+        lines = gpd.GeoDataFrame({"kind": centre.kind.astype(int), "name": centre.LINEAR_NAME_FULL.fillna(""), "y": JOINED},
+                                 geometry=centre.geometry.intersection(limits).values, crs=build.UTM)
+    else:
+        s = dated_streets(limits, b)
+        lines = gpd.GeoDataFrame({"kind": s.kind.astype(int), "name": s.name, "y": s.year}, geometry=s.geometry.values, crs=build.UTM)
+    lines = lines[~lines.geometry.is_empty].dissolve(["name", "kind", "y"]).reset_index()
     lines["geometry"] = shapely.simplify(shapely.line_merge(lines.geometry.values), 2.5)
     lines = lines.to_crs(4326)
     lines["geometry"] = shapely.set_precision(lines.geometry.values, 1e-5)
@@ -172,8 +202,16 @@ if __name__ == "__main__":
     (out / "parks.json").write_text(parks[~parks.geometry.is_empty].to_json(drop_id=True))
 
     w, s_, e, nn = gpd.GeoSeries([limits], crs=build.UTM).to_crs(4326).total_bounds
-    (out / "index.json").write_text(json.dumps({"name": area.title(), "ground": JOINED, "from": TODAY, "origin": build.ORIGIN,
-                                                "box": [round(w, 4), round(s_, 4), round(e, 4), round(nn, 4)], "cells": cells, "trees": tree_cells}))
+    index = {"name": area.title(), "ground": int(lines.y.min()), "from": TODAY, "origin": build.ORIGIN,
+             "box": [round(w, 4), round(s_, 4), round(e, 4), round(nn, 4)], "cells": cells, "trees": tree_cells}
+    if not ground_only:
+        index["from"] = int(b.year.min())
+        index["countsByTier"] = {build.TIERS[t]: int(n) for t, n in b.tier.value_counts().sort_index().items()}
+        per_year = np.bincount(b.year - build.FIRST_YEAR, minlength=build.LAST_YEAR - build.FIRST_YEAR + 1)
+        index["standing"] = np.cumsum(per_year).tolist()
+        print("  by tier:", index["countsByTier"])
+        print("  by decade:", (b.year // 10 * 10).value_counts().sort_index().to_dict())
+    (out / "index.json").write_text(json.dumps(index))
     if not ground_only:
         print(f"  with a name: {int(name.notna().sum()):,}; with an address: {int((address != '').sum()):,}; trees: {n_trees:,} in {len(tree_cells)} files,",
               f"{sum((out / t['file']).stat().st_size for t in tree_cells) / 1e6:.1f} MB")

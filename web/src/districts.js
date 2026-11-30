@@ -23,7 +23,7 @@ function unpackPoints(bytes, n, size) {
 }
 
 function readCell(buffer) {
-  const [buildings, corners, roofs] = new Uint32Array(buffer, 0, 4);
+  const [buildings, corners, roofs, withTiers] = new Uint32Array(buffer, 0, 4);
   let at = 16;
   const take = (Type, n) => { const a = new Type(buffer.slice(at, at + n * Type.BYTES_PER_ELEMENT)); at += n * Type.BYTES_PER_ELEMENT; return a; };
   const counts = take(Uint16Array, buildings);
@@ -43,6 +43,8 @@ function readCell(buffer) {
     const size = Float32Array.from(take(Uint16Array, roofs * 5), (v, i) => (i % 5 === 4 ? (v / 65535) * 180 : v / 100));
     cell.roofs = { length: roofs, of, middles, size };
   }
+  // where each building's year comes from (an index into meta.tiers)
+  if (withTiers) cell.tiers = take(Uint8Array, buildings);
   return cell;
 }
 

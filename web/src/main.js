@@ -329,15 +329,16 @@ function districtLayers(withTrees) {
       _windingOrder: "CCW",
       extruded: true,
       getElevation: (_, { index }) => c.heights[index],
-      getFillColor: OLD_COLOR,
+      getFillColor: state.quality && c.tiers ? (_, { index }) => TIER_COLORS[meta.tiers[c.tiers[index]]] : OLD_COLOR,
+      updateTriggers: { getFillColor: state.quality },
       material: MATERIAL,
       pickable: true,
       autoHighlight: true,
       highlightColor: [255, 255, 255, 90],
-      getYears: (_, { index, target }) => { target[0] = c.years[index]; target[1] = 9999; target[2] = 1; target[3] = 0; return target; },
+      getYears: (_, { index, target }) => { target[0] = c.years[index]; target[1] = 9999; target[2] = 0; target[3] = 0; return target; },
       currentYear: state.year,
       growYears: RISE_YEARS,
-      tint: [1, 1, 1],
+      tint: state.quality ? [1, 1, 1] : NEW_TINT,
       tintYears: NEW_SPAN,
       sunDirection: sun.direction,
       extensions: [riseExtension],
@@ -358,8 +359,8 @@ function districtLayers(withTrees) {
     })] : []),
   ])];
 }
-// A district's streets and parks, from the year it joined the city (d.ground): added to the map the
-// first time its years come up with the district in view.
+// A district's streets and parks, from the year of its first street (d.ground): added to the map the
+// first time its years come up with the district in view. Each street shows from its own year (y).
 function districtGround(year) {
   if (!map.getLayer("streets")) return;
   const v = map.getBounds();
@@ -370,11 +371,12 @@ function districtGround(year) {
       map.addSource(`d-${d.slug}-parks`, { type: "geojson", data: d.dir + "parks.json" });
       map.addLayer({ id: `d-${d.slug}-parks`, type: "fill", source: `d-${d.slug}-parks`, paint: { "fill-color": PARK_COLOR } }, "water");
       map.addSource(`d-${d.slug}-streets`, { type: "geojson", data: d.dir + "streets.json" });
-      map.addLayer({ id: `d-${d.slug}-streets-edge`, type: "line", source: `d-${d.slug}-streets`, minzoom: 14,
+      const built = ["<=", ["get", "y"], Math.floor(year)];
+      map.addLayer({ id: `d-${d.slug}-streets-edge`, type: "line", source: `d-${d.slug}-streets`, minzoom: 14, filter: built,
         layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": "#d9d2c0", "line-width": streetWidth(1) } }, "rail");
-      map.addLayer({ id: `d-${d.slug}-streets`, type: "line", source: `d-${d.slug}-streets`,
+      map.addLayer({ id: `d-${d.slug}-streets`, type: "line", source: `d-${d.slug}-streets`, filter: built,
         layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": STREET_COLOR, "line-width": streetWidth(0.82) } }, "rail");
-      map.addLayer({ id: `d-${d.slug}-labels`, type: "symbol", source: `d-${d.slug}-streets`, minzoom: 13.5, filter: ["!=", ["get", "name"], ""],
+      map.addLayer({ id: `d-${d.slug}-labels`, type: "symbol", source: `d-${d.slug}-streets`, minzoom: 13.5, filter: ["all", ["!=", ["get", "name"], ""], built],
         layout: { "symbol-placement": "line", "text-field": ["get", "name"], "text-font": ["Noto Sans Regular"],
           "text-size": ["interpolate", ["linear"], ["zoom"], 13.5, 9.5, 17, 12.5], "symbol-spacing": 320, "symbol-sort-key": ["-", 0, ["get", "kind"]] },
         paint: { "text-color": "#7b7365", "text-halo-color": STREET_COLOR, "text-halo-width": 1.4 } }, "street-labels");
@@ -834,7 +836,7 @@ async function load() {
   events = await fetchJson("events.json").catch(() => null);
   fetchJson("poppies.json").then((p) => { poppies = p; render(); }).catch(() => {});
   fetchJson("pearson.json").then((p) => { pearson = p; render(); }).catch(() => {});
-  loadDistricts(DATA, ["etobicoke", "york", "north_york", "east_york", "scarborough"]).then((d) => { districts = d; render(); });
+  loadDistricts(DATA, ["etobicoke", "york", "north_york", "east_york", "scarborough"]).then((d) => { districts = d; writeLegend(); render(); });
   fetchJson("chargers.json").then((c) => { chargers = c; render(); }).catch(() => {});
   state.year = opened.year >= meta.firstYear && opened.year <= meta.lastYear ? opened.year : meta.firstYear;
   setupControls();
@@ -1263,6 +1265,12 @@ function updateMap(year) {
   map.setFilter("forest", [">", ["get", "y"], y]);
   map.setFilter("sites", built);
   map.setFilter("sites-edge", built);
+  for (const d of districts) {
+    if (!map.getLayer(`d-${d.slug}-streets`)) continue;
+    map.setFilter(`d-${d.slug}-streets`, built);
+    map.setFilter(`d-${d.slug}-streets-edge`, built);
+    map.setFilter(`d-${d.slug}-labels`, ["all", ["!=", ["get", "name"], ""], built]);
+  }
   // battles and fires: in their years only
   for (const id of ["events-outline", "events-fire", "events-fire-edge", "events-village", "events-village-edge", "events-move", "events-move-label", "events-point", "events-label"]) {
     if (!map.getLayer(id)) continue;
@@ -1355,13 +1363,26 @@ function populationAt(year, series = year >= CITY_YEAR && cityPopulation.length 
 }
 
 // years.bin is sorted, so the number standing is a binary search
+// Buildings of today standing in `year`: the old city's, and from 1998 (when the population shown
+// is the whole city's) the other districts' too.
 function countStanding(year) {
   let lo = 0, hi = years.length;
   while (lo < hi) {
     const mid = (lo + hi) >> 1;
     if (years[mid] <= year) lo = mid + 1; else hi = mid;
   }
+  if (year >= CITY_YEAR) for (const d of districts) lo += d.standing?.[Math.min(year, meta.lastYear) - meta.firstYear] ?? 0;
   return lo;
+}
+
+// The Data quality legend: every source with its count of buildings, the districts' included.
+function writeLegend() {
+  const count = (t) => (meta.countsByTier[t] ?? 0) + districts.reduce((n, d) => n + (d.countsByTier?.[t] ?? 0), 0);
+  $("legend").innerHTML = meta.tiers.map((t) =>
+    `<div><span class="swatch" style="background:rgb(${TIER_COLORS[t].join(",")})"></span>${TIER_LABELS[t]}` +
+    `<span class="count">${count(t).toLocaleString("en-CA")}</span></div>`).join("") +
+    (lost ? `<div><span class="swatch" style="background:rgb(${LOST_COLOR.join(",")})"></span>Gone today. Drawn on an old fire insurance map.` +
+      `<span class="count">${lost.count.toLocaleString("en-CA")}</span></div>` : "");
 }
 
 function setPlaying(on) {
@@ -1464,13 +1485,10 @@ function setupControls() {
     state.quality = !state.quality;
     $("quality").setAttribute("aria-pressed", String(state.quality));
     $("legend").hidden = !state.quality;
+    writeLegend();
     render();
   });
-  $("legend").innerHTML = meta.tiers.map((t) =>
-    `<div><span class="swatch" style="background:rgb(${TIER_COLORS[t].join(",")})"></span>${TIER_LABELS[t]}` +
-    `<span class="count">${(meta.countsByTier[t] ?? 0).toLocaleString("en-CA")}</span></div>`).join("") +
-    (lost ? `<div><span class="swatch" style="background:rgb(${LOST_COLOR.join(",")})"></span>Gone today. Drawn on an old fire insurance map.` +
-      `<span class="count">${lost.count.toLocaleString("en-CA")}</span></div>` : "");
+  writeLegend();
 
   const span = meta.lastYear - meta.firstYear;
   stops.forEach((s, i) => {
@@ -1637,10 +1655,12 @@ function showBuilding(info) {
   const cell = info.picked ? districtShown.get(info.layer?.id) : null;
   if (cell && info.index >= 0) {
     const i = info.index, height = `${Math.round(cell.heights[i])} m`;
-    showInfo("Building", [["Height", height]]);
+    const tier = cell.tiers ? meta.tiers[cell.tiers[i]] : null;
+    const dated = tier ? [[tier === "estimate" || tier === "era" ? "Built about" : "Built", cell.years[i]], ["How we know", TIER_LABELS[tier]]] : [];
+    showInfo("Building", [...dated, ["Height", height]]);
     buildingInfo(cell.url, i).then((d) => {
       if ($("info").hidden || $("info").querySelector("h3")?.textContent !== "Building") return;
-      showInfo(d.name || d.address || "Building", [...(d.name && d.address ? [["Address", d.address]] : []), ["Height", height]]);
+      showInfo(d.name || d.address || "Building", [...(d.name && d.address ? [["Address", d.address]] : []), ...dated, ["Height", height]]);
     });
     return;
   }

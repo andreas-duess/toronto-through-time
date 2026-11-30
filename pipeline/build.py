@@ -1,5 +1,6 @@
 """Give every building in the old City of Toronto a construction year and write
-the files the web map loads (web/public/data/).
+the files the web map loads (web/public/data/). date_buildings() also dates the
+other former municipalities for pipeline/district.py.
 
 Year sources, best first (the tier number is stored per building):
   0 landmark   Wikidata inception / opening date, plus data/manual/landmarks.csv
@@ -685,7 +686,7 @@ def apply_era(b):
     era of the parcel under its largest part. Within the era:
       - an estimate already inside it keeps its year;
       - an estimate outside it takes the distance-weighted median year of the 8 nearest buildings
-        on record in the same era, scattered by up to three years;
+        on record in the same era (permits aside), scattered by up to three years;
       - a year on record (tiers 1 to 4) outside it moves to the nearer end of the era.
     Either way the tier becomes ERA. Not changed: landmarks, years after the map (a building put
     up since replaced what the map shows), parcels the map gives to roads, and buildings too tall
@@ -722,7 +723,8 @@ def apply_era(b):
         here = moved & (b.era == name)
         if not here.any():
             continue
-        src = b[(b.tier <= MASSING) & b.year.between(y0, y1) & ~recorded]
+        # (not permits: they start in 2001 and would pull the last era's estimates to its end)
+        src = b[(b.tier <= MASSING) & (b.tier != 3) & b.year.between(y0, y1) & ~recorded]
         if len(src):
             k = min(8, len(src))
             dist, idx = cKDTree(np.c_[src.geometry.centroid.x, src.geometry.centroid.y]).query(
@@ -865,19 +867,26 @@ def write_tables():
     (OUT / "events.json").write_text(json.dumps(json.loads((MANUAL / "events.geojson").read_text())))
 
 
-if __name__ == "__main__":
-    b, old = load_buildings()
+def date_buildings(b, old, ap, area="TORONTO"):
+    """A year and a tier for every building of a former municipality (pipeline/district.py uses
+    this for the others). The fire insurance plans are read for the old city only."""
     group_parts(b)
-    ap = load_address_points()
     points = pd.concat([wikidata_points(), heritage_points(), apartment_points(ap), permit_points(ap)],
                        ignore_index=True)
     assign_dated(b, points, old)
     assign_massing(b, old)
     estimate_rest(b)
-    apply_plans(b)
+    if area == "TORONTO":
+        apply_plans(b)
     apply_era(b)
     hold_until_dry(b)
     apply_sites(b)
+
+
+if __name__ == "__main__":
+    b, old = load_buildings()
+    ap = load_address_points()
+    date_buildings(b, old, ap)
     apply_names(b, ap)
     b["year"] = b.year.clip(FIRST_YEAR, LAST_YEAR).astype(int)
     b["tier"] = b.tier.astype(int)
