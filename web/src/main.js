@@ -350,14 +350,28 @@ function districtLayers(withTrees) {
       mesh: ROOF_MESH,
       coordinateSystem: COORDINATE_SYSTEM.LNGLAT_OFFSETS,
       coordinateOrigin: meta.origin,
-      getPosition: (_, { index, target }) => { target[0] = c.roofs.middles[index * 2]; target[1] = c.roofs.middles[index * 2 + 1]; target[2] = c.roofs.size[index * 5 + 2]; return target; },
-      getScale: (_, { index }) => [c.roofs.size[index * 5], c.roofs.size[index * 5 + 1], c.roofs.size[index * 5 + 3]],
+      // a roof follows its house's year as the old city's do (roofLayer): none before it, rising with the walls
+      getPosition: (_, { index, target }) => { target[0] = c.roofs.middles[index * 2]; target[1] = c.roofs.middles[index * 2 + 1]; target[2] = c.roofs.size[index * 5 + 2] * districtGrown(c, index); return target; },
+      getScale: (_, { index }) => {
+        const k = districtGrown(c, index);
+        return k ? [c.roofs.size[index * 5], c.roofs.size[index * 5 + 1], c.roofs.size[index * 5 + 3] * k] : [0, 0, 0];
+      },
       getOrientation: (_, { index }) => [0, c.roofs.size[index * 5 + 4], 0],
-      getColor: roofColor(),
-      updateTriggers: { getColor: weatherShown },
+      getColor: state.quality ? roofColor() : (_, { index }) => {
+        const k = Math.min(1, Math.max(0, (state.year - c.years[c.roofs.of[index]] - RISE_YEARS) / (NEW_SPAN - RISE_YEARS)));
+        return roofColor().map((v, n) => v * (NEW_TINT[n] + (1 - NEW_TINT[n]) * k));
+      },
+      updateTriggers: { getPosition: state.year, getScale: state.year, getColor: [state.year, state.quality, weatherShown] },
       material: MATERIAL,
     })] : []),
   ])];
+}
+// How far the house under roof `index` of district cell `c` has risen: 0 before its year, then up to 1.
+function districtGrown(c, index) {
+  const age = state.year - c.years[c.roofs.of[index]];
+  if (age < 0) return 0;
+  const k = Math.min(1, age / RISE_YEARS);
+  return Math.max(0.02, k * k * (3 - 2 * k));
 }
 // A district's streets and parks, from the year of its first street (d.ground): added to the map the
 // first time its years come up with the district in view. Each street shows from its own year (y).
