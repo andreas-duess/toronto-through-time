@@ -87,14 +87,52 @@ def names_and_addresses(b, ap):
     return address, name.fillna(address.map(same))
 
 
+LOCAL_SHARE = 0.25   # a local street's year: this share of the buildings along it are older
+EXPRESSWAYS = ROOT / "data" / "manual" / "expressway_years.csv"
+
+
+def expressway_years(s):
+    """data/manual/expressway_years.csv: the opening year of each expressway section outside the old
+    city, for the segments whose name matches a row's pattern and whose middle lies within the row's
+    longitude and latitude bounds (blank: open); a ramp between two expressways takes the later."""
+    import csv
+    import re
+    year = np.full(len(s), np.nan)
+    mid = gpd.GeoSeries(shapely.line_interpolate_point(s.geometry.values, 0.5, normalized=True), crs=build.UTM).to_crs(4326)
+    lon, lat = mid.x.values, mid.y.values
+    for r in csv.DictReader(EXPRESSWAYS.open()):
+        if not r["year"]:
+            continue
+        hit = s.name.str.contains(r["pattern"], flags=re.IGNORECASE, regex=True).values & (s.kind.values == streets_.EXPRESSWAY)
+        for v, bound, side in [(lon, r["lon_min"], 1), (lon, r["lon_max"], -1), (lat, r["lat_min"], 1), (lat, r["lat_max"], -1)]:
+            if bound:
+                hit &= (v - float(bound)) * side >= 0
+        year[hit] = np.fmax(year[hit], float(r["year"]))
+    return year
+
+
 def dated_streets(limits, b):
     """The district's streets, each segment with a year estimated from the buildings along and
-    around it, as pipeline/streets.py does for the old city (without the old maps of the town)."""
+    around it, as pipeline/streets.py does for the old city (without the old maps of the town),
+    with two changes for the suburbs, where a farmhouse often stands among houses a century newer:
+      - a local street, collector or lane takes the year by which LOCAL_SHARE of the buildings
+        along it stood, not the oldest: it was laid out with its subdivision. The arterials, most
+        of them concession roads of the 1800s, keep the old city's rule.
+      - an expressway takes its opening year (expressway_years)."""
     s = streets_.load_segments(limits)
     cen = b.geometry.centroid
-    year = streets_.from_buildings(s, np.c_[cen.x, cen.y], b.year.values.astype(float), b.tier.values)
+    xy, years = np.c_[cen.x, cen.y], b.year.values.astype(float)
+    year = np.array(streets_.from_buildings(s, xy, years, b.tier.values), dtype=float)
+    si, bi = shapely.STRtree(shapely.points(xy)).query(
+        shapely.buffer(s.geometry.values, streets_.FRONT_M, cap_style="flat"), predicate="intersects")
+    typical = pd.Series(years[bi]).groupby(si).quantile(LOCAL_SHARE).reindex(range(len(s))).values
+    local = s.kind.values <= 2
+    year[local] = typical[local]
     same, every = streets_.neighbours(s)
     year = streets_.no_holes(year, same, every)
+    opened = expressway_years(s)
+    year = np.where(np.isnan(opened), year, opened)
+    print(f"  streets: {local.sum():,} local segments, {np.isfinite(opened).sum():,} expressway segments with an opening year")
     # (not data/manual/street_years.csv: its rows are the old city's stretches of a street)
     year = np.where(np.isnan(year), TODAY, year)
     dry = streets_.dry_since(s.geometry.values)

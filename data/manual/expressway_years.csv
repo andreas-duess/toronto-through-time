@@ -1,0 +1,23 @@
+road,pattern,lon_min,lon_max,lat_min,lat_max,year,note,source
+Highway 401,\b401\b,,-79.5362,,,1955,"Weston Road to Highway 27 (the Humber crossing), September 1955, delayed by Hurricane Hazel. Bound: Weston Road.",https://en.wikipedia.org/wiki/Ontario_Highway_401
+Highway 401,\b401\b,-79.5362,-79.4084,,,1952,"Highway 400 to Yonge Street opened in stages August to December 1952 (Dufferin, Weston Road, Bathurst, Yonge). The article gives months; the year is from the 1952 designation. Bounds: Weston Road, Yonge Street.",https://en.wikipedia.org/wiki/Ontario_Highway_401
+Highway 401,\b401\b,-79.4084,-79.3871,,,1955,"Yonge Street to Bayview Avenue, April 1955. Bounds: Yonge Street, Bayview Avenue.",https://en.wikipedia.org/wiki/Ontario_Highway_401
+Highway 401,\b401\b,-79.3871,,,,1956,"East of Bayview: the bypass was completed in August 1956; no date by section is given, so 1956 for all of it (east of Highland Creek it reuses the 1947 Highway 2A expressway). Bound: Bayview Avenue.",https://en.wikipedia.org/wiki/Ontario_Highway_401
+Highway 427,\b427\b,,,,43.6711,1971,"QEW to Highway 401, opened 4 December 1971 (the QEW interchange on 14 November 1969). Bound: Highway 401.",https://en.wikipedia.org/wiki/Ontario_Highway_427
+Highway 427,\b427\b,,,43.6711,43.6864,1964,"Highway 401 to Dixon Road: the Toronto Airport Expressway, opened 3 January 1964. Bounds: Highway 401, Dixon Road.",https://en.wikipedia.org/wiki/Ontario_Highway_427
+Highway 427,\b427\b,,,43.6864,43.7184,1980,"Dixon Road to Rexdale Boulevard: the Highway 409 interchange done by the start of 1980, Rexdale by the end of that year (year inferred). Bounds: Dixon Road, Rexdale Boulevard.",https://en.wikipedia.org/wiki/Ontario_Highway_427
+Highway 427,\b427\b,,,43.7184,,1984,"Rexdale Boulevard to Steeles: built from 1982, the Finch interchange opened late 1984. Bound: Rexdale Boulevard.",https://en.wikipedia.org/wiki/Ontario_Highway_427
+Allen Road,Allen,,,,43.7161,1976,"Lawrence Avenue to Eglinton Avenue, opened 8 September 1976. Bound: Lawrence Avenue.",https://en.wikipedia.org/wiki/Allen_Road
+Allen Road,Allen,,,43.7161,43.7299,1964,"Lawrence Avenue to Yorkdale, opened 25 February 1964. Bounds: Lawrence Avenue, Highway 401.",https://en.wikipedia.org/wiki/Allen_Road
+Allen Road,Allen,,,43.7299,,1966,"North to Wilson Heights with the Highway 401 interchange, opened 15 December 1966. Bound: Highway 401.",https://en.wikipedia.org/wiki/Allen_Road
+Highway 404,\b404\b,,,,,1977,Highway 401 to Steeles Avenue opened late 1977.,https://en.wikipedia.org/wiki/Ontario_Highway_404
+Highway 409,\b409\b,,,,,1978,"Fully open 25 August 1978 (partly open by 1976 with temporary ramps).",https://en.wikipedia.org/wiki/Ontario_Highway_409
+Highway 400,\b400\b,,,43.7164,,1952,"Steeles to Highway 401: two lanes 1 December 1951, four lanes and the Highway 400 name 1 July 1952; the article does not say which applies here. Bound: Highway 401.",https://en.wikipedia.org/wiki/Ontario_Highway_400
+Highway 400,\b400\b,,,,43.7164,1966,"South of Highway 401 to Jane Street, opened 28 October 1966 (the Maple Leaf Drive to Jane stub may be 1982, with Black Creek Drive). Bound: Highway 401.",https://en.wikipedia.org/wiki/Ontario_Highway_400
+Don Valley Parkway,Don Valley,,,,43.7231,1961,"Bloor Street to Eglinton Avenue, the first section, opened 31 August 1961 (as in street_years.csv). Bound: Eglinton Avenue.",https://en.wikipedia.org/wiki/Don_Valley_Parkway
+Don Valley Parkway,Don Valley,,,43.7231,43.7395,1963,"Eglinton Avenue to Lawrence Avenue, opened 30 October 1963. Bounds: Eglinton, Lawrence.",https://en.wikipedia.org/wiki/Don_Valley_Parkway
+Don Valley Parkway,Don Valley,,,43.7395,43.7627,1966,"Lawrence Avenue to Highway 401, opened 17 November 1966. Bounds: Lawrence, Highway 401.",https://en.wikipedia.org/wiki/Don_Valley_Parkway
+Don Valley Parkway,Don Valley,,,43.7627,,1967,"Highway 401 to Sheppard Avenue, opened 1 March 1967 (the Highway 404 article says 1966). Bound: Highway 401.",https://en.wikipedia.org/wiki/Don_Valley_Parkway
+Queen Elizabeth Way,\bQew\b,,,,,1937,"The Middle Road was a divided highway from Toronto to Burlington by the end of 1937; the grade-separated route through Etobicoke is given as 1940 without a place.",https://en.wikipedia.org/wiki/Queen_Elizabeth_Way
+Gardiner Expressway west of the Humber,Gardiner,,,,,1937,"Built as part of the QEW in the 1930s (infobox: 1936), renamed the Gardiner on 1 April 1997. Only the districts' segments use this row; the old city's Gardiner is in street_years.csv.",https://en.wikipedia.org/wiki/Gardiner_Expressway
+Highway 2A,Highway 2a,,,,,1947,"Expressway finished in December 1947 (the Highland Creek bridge begun 1936).",https://en.wikipedia.org/wiki/Ontario_Highway_2A

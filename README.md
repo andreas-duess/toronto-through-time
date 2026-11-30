@@ -120,7 +120,9 @@ are shown), `street_years.csv` (documented opening years, which replace the esti
 blank year record what could not be sourced), `town_extents.csv` (documented town and city limits
 by bounding streets), `map_extents.csv` (outlines of the built-up town traced by eye from the
 georeferenced maps of 1834 and 1842), `rail_years.csv` (opening year of each railway line),
-`sites.csv` (a site whose buildings share one documented year, with its outline: Fort York).
+`sites.csv` (a site whose buildings share one documented year, with its outline: Fort York, City Hall, the Toronto Zoo),
+`expressway_years.csv` (opening year of each expressway section outside the old city, bounded by
+longitude or latitude, for `pipeline/district.py`).
 `lost_zones.csv` (places where written sources date the lost buildings: parts of the Island, the
 old Trinity College), `island.csv` (the research behind the Island rows). `places_README.md` lists what is estimated or unsourced.
 

@@ -82,6 +82,9 @@ ERAS = {  # era on the City's 2003 parcel map -> (first year, last year)
     "1976-2003": (1976, 2003),
 }
 ERA_MAP_YEAR = 2003  # a building dated later than the map replaced what the map shows
+NEAR_ERA_M = 100     # a building on a parcel without an era takes the era of a dated parcel this near,
+BIG_NEAR_ERA_M = 400  # or this near for a big one (a mall, a garage, a school: its parcel is mostly parking or yard)
+BIG_M2 = 1000        # footprint of a big building
 
 
 def log(*a):
@@ -688,9 +691,13 @@ def apply_era(b):
       - an estimate outside it takes the distance-weighted median year of the 8 nearest buildings
         on record in the same era (permits aside), scattered by up to three years;
       - a year on record (tiers 1 to 4) outside it moves to the nearer end of the era.
-    Either way the tier becomes ERA. Not changed: landmarks, years after the map (a building put
-    up since replaced what the map shows), parcels the map gives to roads, and buildings too tall
-    for every year of their era (a kept facade in front of a tower)."""
+    Either way the tier becomes ERA. Not changed: landmarks, new-building permits (2001 on), years
+    after the map (a building put up since replaced what the map shows), and buildings too tall
+    for every year of their era (a kept facade in front of a tower).
+    A building on a parcel the map gives to roads, or on none (malls, parking, institutions often
+    are), takes the era of the nearest dated parcel within NEAR_ERA_M (BIG_NEAR_ERA_M for a
+    footprint of BIG_M2 or more), but only if its year is an estimate, and it stays an estimate.
+    (Small buildings further out are on land the map shows empty: after_the_map.)"""
     p = gpd.read_file(ERA_FILE, columns=["Class_name"], bbox=tuple(b.total_bounds))
     p = p[p.Class_name.isin(ERAS)]
     cen = gpd.GeoDataFrame(geometry=b.geometry.centroid, crs=UTM)
@@ -699,16 +706,25 @@ def apply_era(b):
     biggest = (pd.DataFrame({"group": b.group, "era": era, "area": b.geometry.area})
                .dropna().sort_values("area", ascending=False).drop_duplicates("group").set_index("group").era)
     b["era"] = b.group.map(biggest)
-    lo = b.era.map(lambda e: ERAS[e][0] if isinstance(e, str) else np.nan)
-    hi = b.era.map(lambda e: ERAS[e][1] if isinstance(e, str) else np.nan)
+    lone = b.era.isna()
+    near = gpd.sjoin_nearest(cen[lone], p, max_distance=BIG_NEAR_ERA_M, how="inner", distance_col="dist")
+    big = b.groupby("group").area.transform("sum") >= BIG_M2
+    near = near[(near.dist <= NEAR_ERA_M) | big.reindex(near.index).values].groupby(level=0).Class_name.first()
+    near = (pd.DataFrame({"group": b.group, "era": near.reindex(b.index), "area": b.geometry.area})
+            .dropna().sort_values("area", ascending=False).drop_duplicates("group").set_index("group").era)
+    b["near_era"] = b.group.map(near).where(lone)
+    era_of = b.era.fillna(b.near_era)
+    lo = era_of.map(lambda e: ERAS[e][0] if isinstance(e, str) else np.nan)
+    hi = era_of.map(lambda e: ERAS[e][1] if isinstance(e, str) else np.nan)
     height = (b.top - b.base).values
     lo_ok = np.maximum(lo, np.where(b.church, FIRST_YEAR, first_year_for_height(height)))
     b["era_hi"] = hi
 
     # (permits start in 2001: a new building then may be newer than what the 2003 map was drawn from)
-    use = b.era.notna() & (b.tier > 0) & (b.tier != 3) & (b.year <= ERA_MAP_YEAR) & (lo_ok <= hi)
-    log(f"  on the era map: {b.era.notna().sum():,} of {len(b):,} polygons; "
-        f"too tall for their era: {(b.era.notna() & (lo_ok > hi)).sum():,}")
+    use = (b.era.notna() & (b.tier > 0) & (b.tier != 3) | b.near_era.notna() & (b.tier == ESTIMATE)) \
+        & (b.year <= ERA_MAP_YEAR) & (lo_ok <= hi)
+    log(f"  on the era map: {b.era.notna().sum():,} of {len(b):,} polygons, {b.near_era.notna().sum():,} more by a "
+        f"parcel within {NEAR_ERA_M} m ({BIG_NEAR_ERA_M} m for big ones); too tall for their era: {(era_of.notna() & (lo_ok > hi)).sum():,}")
     outside = use & ((b.year < lo_ok) | (b.year > hi))
     recorded = use & outside & (b.tier < ERA)
     guessed = use & (b.tier == ESTIMATE)
@@ -720,7 +736,7 @@ def apply_era(b):
     b.loc[recorded, "year"] = np.clip(b.year[recorded], lo_ok[recorded], hi[recorded])
     scatter = (b.index.values * 2654435761 % 7) - 3
     for name, (y0, y1) in ERAS.items():
-        here = moved & (b.era == name)
+        here = moved & (era_of == name)
         if not here.any():
             continue
         # (not permits: they start in 2001 and would pull the last era's estimates to its end)
@@ -738,12 +754,37 @@ def apply_era(b):
         else:
             est = np.full(here.sum(), (y0 + y1) / 2)
         b.loc[here, "year"] = np.round(np.clip(est, lo_ok[here], hi[here]))
-    b.loc[recorded | guessed, "tier"] = ERA
+    b.loc[recorded | (guessed & b.era.notna()), "tier"] = ERA
+    log(f"  estimates by a nearby parcel's era: {(guessed & b.near_era.notna()).sum():,}, "
+        f"{(moved & b.near_era.notna()).sum():,} moved into it")
     # stacked parts of one building share the year of its largest part
     first = b[b.tier == ERA].assign(area=b.geometry.area).sort_values("area", ascending=False) \
         .drop_duplicates("group").set_index("group").year
     same = (b.tier == ERA) & b.group.isin(first.index)
     b.loc[same, "year"] = b.group[same].map(first)
+
+
+def after_the_map(b):
+    """Outside the old city: an estimate with no era, not even from a nearby parcel (apply_era),
+    stands where the 2003 map shows no building near (the map's "Roads" class is everything without
+    one). Such places were farmland in 2003 and built on since (the Rouge), so the building is newer
+    than the map and older than the baseline massing snapshot it is in: the distance-weighted median
+    year of the 8 nearest permits, held to ERA_MAP_YEAR + 1 .. BASELINE. Big sites the map leaves
+    blank for another reason (the zoo) are set by data/manual/sites.csv afterwards."""
+    late = (b.tier == ESTIMATE) & b.era.isna() & b.near_era.isna() & (b.year <= ERA_MAP_YEAR)
+    src = b[b.tier == 3]
+    if not late.any() or not len(src):
+        return
+    cen = b.geometry.centroid
+    k = min(8, len(src))
+    dist, idx = cKDTree(np.c_[src.geometry.centroid.x, src.geometry.centroid.y]).query(np.c_[cen.x[late], cen.y[late]], k=k)
+    dist, idx = dist.reshape(len(dist), -1), idx.reshape(len(idx), -1)
+    years, weight = src.year.values[idx], 1 / (dist + 30)
+    order = np.argsort(years, axis=1)
+    years, weight = np.take_along_axis(years, order, 1), np.take_along_axis(weight, order, 1)
+    half = (np.cumsum(weight, 1) >= weight.sum(1, keepdims=True) / 2).argmax(1)
+    b.loc[late, "year"] = np.clip(years[np.arange(len(years)), half], ERA_MAP_YEAR + 1, BASELINE)
+    log(f"  estimates where the era map shows no building near, dated after it: {late.sum():,}")
 
 
 def hold_until_dry(b):
@@ -879,6 +920,8 @@ def date_buildings(b, old, ap, area="TORONTO"):
     if area == "TORONTO":
         apply_plans(b)
     apply_era(b)
+    if area != "TORONTO":
+        after_the_map(b)
     hold_until_dry(b)
     apply_sites(b)
 
