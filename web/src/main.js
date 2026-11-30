@@ -46,7 +46,7 @@ const TIER_COLORS = {
   apartment: [123, 104, 174],
   permit: [230, 159, 0],
   massing: [204, 102, 119],
-  era: [196, 170, 130],
+  era: [150, 178, 204],
   estimate: [200, 200, 200],
 };
 const TIER_LABELS = {
