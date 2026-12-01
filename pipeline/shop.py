@@ -138,7 +138,7 @@ def wall(names):
     return head(title, description, "/posters", f"/img/posters/parkdale-{LARGE}.jpg",
                 f'<script type="application/ld+json">{json.dumps(data, ensure_ascii=False)}</script>\n') + f"""<header>
 <h1>Toronto neighbourhood map posters</h1>
-<p class="lede">Map posters of {len(names)} Toronto neighbourhoods, from High Park to the Beaches. Every building is drawn from above and coloured by the year it was built: red for the oldest, blue for the newest. Framed art prints for your own wall, or a Toronto gift for someone who loves their street.</p>
+<p class="lede">These posters show every building in a Toronto neighbourhood, coloured by the year it was built. The oldest buildings are red and the newest are blue. The years come from several sources, including city records and fire insurance maps going back to 1880. The posters cover {len(names)} neighbourhoods of the old City of Toronto, from High Park to the Beaches.</p>
 {frames()}
 </header>
 <ul class="wall">
@@ -156,8 +156,8 @@ def era(years):
     edges = [0, *poster.ERAS, 9999]
     counts, _ = np.histogram(years, edges)
     i = int(counts.argmax())
-    words = ("went up before 1900" if i == 0 else f"have gone up since {edges[i]}" if i == len(counts) - 1
-             else f"went up between {edges[i]} and {edges[i + 1] - 1}")
+    words = ("were built before 1900" if i == 0 else f"have been built since {edges[i]}" if i == len(counts) - 1
+             else f"were built between {edges[i]} and {edges[i + 1] - 1}")
     return counts[i] / len(years), words
 
 
@@ -166,7 +166,7 @@ def one(name, area, before, after):
     slug, where = poster.slug(name), place(name)
     _, years = poster.buildings(area)
     share, words = era(years)
-    share = "Most of them" if share >= 0.5 else f"The largest share, {round(share * 100)}%,"
+    share = "Most" if share >= 0.5 else f"The largest share, {round(share * 100)}%,"
     title = f"{where} Map Poster | Toronto Neighbourhood Art Print"
     description = (f"A map poster of {where}, Toronto: all {len(years):,} buildings drawn from above and coloured by the year they were built. "
                    "A framed art print for your wall or a Toronto gift.")
@@ -184,7 +184,7 @@ def one(name, area, before, after):
 <div class="frame"><img src="/img/posters/{slug}-{LARGE}.jpg" alt="{where} map poster: every building in the Toronto neighbourhood from above, coloured by the year it was built" width="{LARGE}" height="{LARGE * 5 // 4}" /></div>
 <div class="buy">
 <h1>{where} map poster</h1>
-<p>A map of {where}, Toronto, with all {len(years):,} of its buildings drawn from above. Each one is coloured by the year it was built, from dark red for the oldest to blue for the newest. The oldest building on it dates from {int(years.min())}. {share} {words}.</p>
+<p>This poster shows all {len(years):,} buildings in {where}, Toronto. Each building is coloured by the year it was built. The oldest buildings are red and the newest are blue. The oldest building on the poster dates from {int(years.min())}. {share} {words}.</p>
 {frames()}
 <fieldset class="offers"><legend>Size</legend>{options}</fieldset>
 <button class="order" disabled>{"Order" if OPEN else "Ordering opens soon"}</button>
