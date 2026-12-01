@@ -18,12 +18,11 @@
 <script src="/consent.js" defer></script>
 </head>
 <body class="shop" data-frame="oak">
-<nav><a href="/">Toronto Through Time</a><a href="/posters">Posters</a><a href="/methodology">How it was made</a><a href="/sources">Sources</a><a href="/privacy">Privacy</a><a href="/terms">Terms</a></nav>
+<nav class="top"><a class="mark" href="/">Toronto Through Time</a><a href="/posters" aria-current="page">Posters</a><a href="/methodology">How it was made</a></nav>
 <p class="back"><a href="/posters">All Toronto neighbourhood posters</a></p>
 <main class="poster">
 <div class="frame"><img src="/img/posters/forest-hill-north-1600.jpg" alt="Forest Hill North map poster: every building in the Toronto neighbourhood from above, coloured by the year it was built" width="1600" height="2000" /></div>
 <div class="buy">
-<p class="notice">A preview. Ordering is not open yet.</p>
 <h1>Forest Hill North map poster</h1>
 <p>A map of Forest Hill North, Toronto, with all 1,888 of its buildings drawn from above. Each one is coloured by the year it was built, from dark red for the oldest to blue for the newest. The oldest building on it dates from 1840. The largest share, 42%, went up between 1950 and 1974.</p>
 <fieldset class="frames"><legend>Frame</legend><label><input type="radio" name="frame" value="oak" checked /><span>Oak</span></label><label><input type="radio" name="frame" value="black" /><span>Black</span></label><label><input type="radio" name="frame" value="none" /><span>No frame</span></label></fieldset>
@@ -33,6 +32,7 @@
 </div>
 </main>
 <p class="turn"><a href="/posters/east-end-danforth">← East End-Danforth</a><a href="/posters/forest-hill-south">Forest Hill South →</a></p>
+<footer class="foot"><a href="/sources">Sources</a><a href="/privacy">Privacy</a><a href="/terms">Terms</a><a href="mailto:hi@torontothroughtime.com">Report a bug</a></footer>
 <script>
 function frame(value) {
   document.body.dataset.frame = value;

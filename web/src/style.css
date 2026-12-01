@@ -22,6 +22,15 @@ html, body {
   background: #ffffff;
 }
 
+/* The bar across the top, as on the text pages (public/site.css), and the map under it. */
+nav.top { position: absolute; inset: 0 0 auto 0; display: flex; align-items: center; gap: 28px; height: 56px; padding: 0 24px; background: #efede8; border-bottom: 1px solid #dcd9d1; font-size: 14.5px; z-index: 4; }
+nav.top a { color: #27272a; text-decoration: none; font-weight: 500; white-space: nowrap; }
+nav.top a:hover { color: var(--accent); }
+nav.top .mark { margin-right: auto; font-size: 15px; font-weight: 800; letter-spacing: 0.07em; text-transform: uppercase; color: var(--ink); }
+nav.top .mark:hover { color: var(--ink); }
+@media (max-width: 520px) { nav.top { gap: 16px; padding: 0 16px; font-size: 13px; } nav.top .mark { font-size: 12.5px; letter-spacing: 0.05em; } }
+#app { position: absolute; inset: 56px 0 0 0; }
+
 #map { position: absolute; inset: 0 0 72px 0; }
 
 #population, #story, #info, #legend, #panel {
@@ -165,7 +174,7 @@ html, body {
 #controls {
   position: absolute; left: 0; right: 0; bottom: 0; height: 72px;
   display: flex; align-items: center; gap: 16px; padding: 0 20px;
-  background: #fff; border-top: 1px solid var(--line);
+  background: #efede8; border-top: 1px solid #dcd9d1;
 }
 #controls button, #controls select {
   height: 36px; padding: 0 12px; font: inherit; font-size: 13px; color: var(--ink);
@@ -190,14 +199,14 @@ html, body {
 }
 #loading.done { display: none; }
 
-#sources-link, #comments-link, #method-link, #posters-link, #privacy-link, #terms-link { font-size: 13px; color: var(--muted); white-space: nowrap; text-decoration: none; }
+#sources-link, #comments-link, #osm-link, #privacy-link, #terms-link { font-size: 13px; color: var(--muted); white-space: nowrap; text-decoration: none; }
 #controls a:hover { color: var(--ink); text-decoration: underline; }
 
 @media (max-width: 640px) {
   #year-label { font-size: 56px; left: 16px; }
   #population-value { font-size: 20px; }
   #story-text { font-size: 14px; }
-  #sources-link, #method-link, #terms-link { display: none; }
+  #sources-link, #terms-link { display: none; }
   #panel { width: min(280px, calc(100vw - 32px)); }
   #story { left: 16px; top: 128px; }
   #panel { top: 72px; left: 16px; }

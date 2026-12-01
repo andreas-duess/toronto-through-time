@@ -7,7 +7,7 @@ picture serves every frame colour. A poster's own page has a few sentences count
 data here (buildings, oldest year, the years most of them are from) and a link to the place on the map.
 
 What is for sale, the sizes and the prices are in OFFER below. Ordering is not connected: the
-order button does nothing yet and the pages say so (OPEN).
+order button is off and says so (OPEN).
 
 The wording for search engines (titles, descriptions, headings) follows what people in Canada
 type into Google, looked up with DataForSEO on 1 December 2026; searches a month:
@@ -33,7 +33,7 @@ WEB = ROOT / "web" / "public"
 PICTURES = WEB / "img" / "posters"
 SITE = "https://torontothroughtime.com"
 SMALL, LARGE = 640, 1600  # pixels wide: on the wall, and on a poster's own page
-OPEN = False  # True once ordering works: drops the notice and wakes the order button
+OPEN = False  # True once ordering works: wakes the order button
 
 # (what, size, price in Canadian dollars; 0 = not set). The first is the one a poster opens on.
 # Sizes and frames are what Printful makes in Canada for a 4:5 picture (looked up 1 December 2026):
@@ -42,8 +42,8 @@ OPEN = False  # True once ordering works: drops the notice and wakes the order b
 # print, shipping, HST and card fees (about $122). A proposal, not a decision.
 OFFER = [("Framed", "16 × 20 in", 215), ("Framed", "8 × 10 in", 0), ("Print only", "16 × 20 in", 0)]
 FRAMES = [("oak", "Oak"), ("black", "Black"), ("none", "No frame")]
-NAV = ('<nav><a href="/">Toronto Through Time</a><a href="/posters">Posters</a><a href="/methodology">How it was made</a>'
-       '<a href="/sources">Sources</a><a href="/privacy">Privacy</a><a href="/terms">Terms</a></nav>')
+NAV = '<nav class="top"><a class="mark" href="/">Toronto Through Time</a><a href="/posters" aria-current="page">Posters</a><a href="/methodology">How it was made</a></nav>'
+FOOT = '<footer class="foot"><a href="/sources">Sources</a><a href="/privacy">Privacy</a><a href="/terms">Terms</a><a href="mailto:hi@torontothroughtime.com">Report a bug</a></footer>'
 # the script of every shop page: the frame chosen on one page is the frame on the next
 SCRIPT = """<script>
 function frame(value) {
@@ -116,10 +116,6 @@ def head(title, description, path, picture, extra=""):
 """
 
 
-def notice():
-    return "" if OPEN else '<p class="notice">A preview. Ordering is not open yet.</p>\n'
-
-
 def place(name):
     """The name as it is written in a sentence."""
     return html.escape(poster.TITLES.get(name, name).replace("\n", "-"))
@@ -141,13 +137,14 @@ def wall(names):
                 for i, n in enumerate(names)]}}
     return head(title, description, "/posters", f"/img/posters/parkdale-{LARGE}.jpg",
                 f'<script type="application/ld+json">{json.dumps(data, ensure_ascii=False)}</script>\n') + f"""<header>
-{notice()}<h1>Toronto neighbourhood map posters</h1>
+<h1>Toronto neighbourhood map posters</h1>
 <p class="lede">Map posters of {len(names)} Toronto neighbourhoods, from High Park to the Beaches. Every building is drawn from above and coloured by the year it was built: red for the oldest, blue for the newest. Framed art prints for your own wall, or a Toronto gift for someone who loves their street.</p>
 {frames()}
 </header>
 <ul class="wall">
 {cards}
 </ul>
+{FOOT}
 {SCRIPT}
 </body>
 </html>
@@ -186,7 +183,7 @@ def one(name, area, before, after):
 <main class="poster">
 <div class="frame"><img src="/img/posters/{slug}-{LARGE}.jpg" alt="{where} map poster: every building in the Toronto neighbourhood from above, coloured by the year it was built" width="{LARGE}" height="{LARGE * 5 // 4}" /></div>
 <div class="buy">
-{notice()}<h1>{where} map poster</h1>
+<h1>{where} map poster</h1>
 <p>A map of {where}, Toronto, with all {len(years):,} of its buildings drawn from above. Each one is coloured by the year it was built, from dark red for the oldest to blue for the newest. The oldest building on it dates from {int(years.min())}. {share} {words}.</p>
 {frames()}
 <fieldset class="offers"><legend>Size</legend>{options}</fieldset>
@@ -195,6 +192,7 @@ def one(name, area, before, after):
 </div>
 </main>
 <p class="turn"><a href="/posters/{poster.slug(before)}">← {place(before)}</a><a href="/posters/{poster.slug(after)}">{place(after)} →</a></p>
+{FOOT}
 {SCRIPT}
 </body>
 </html>

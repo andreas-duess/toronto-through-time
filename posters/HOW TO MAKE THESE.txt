@@ -125,8 +125,8 @@ Run it after making or changing posters. It also lists the pages in the
 sitemap. To change something, change pipeline/shop.py:
     OFFER    sizes and prices
     FRAMES   the frame colours
-    OPEN     False: the pages say ordering is not open and the order button is
-             off. True once ordering works.
+    OPEN     False: the order button is off and reads "Ordering opens soon".
+             True once ordering works.
     wall()   the words on the main page
     one()    the words on each poster's page
 

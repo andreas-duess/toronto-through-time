@@ -18,9 +18,8 @@
 <script src="/consent.js" defer></script>
 </head>
 <body class="shop" data-frame="oak">
-<nav><a href="/">Toronto Through Time</a><a href="/posters">Posters</a><a href="/methodology">How it was made</a><a href="/sources">Sources</a><a href="/privacy">Privacy</a><a href="/terms">Terms</a></nav>
+<nav class="top"><a class="mark" href="/">Toronto Through Time</a><a href="/posters" aria-current="page">Posters</a><a href="/methodology">How it was made</a></nav>
 <header>
-<p class="notice">A preview. Ordering is not open yet.</p>
 <h1>Toronto neighbourhood map posters</h1>
 <p class="lede">Map posters of 51 Toronto neighbourhoods, from High Park to the Beaches. Every building is drawn from above and coloured by the year it was built: red for the oldest, blue for the newest. Framed art prints for your own wall, or a Toronto gift for someone who loves their street.</p>
 <fieldset class="frames"><legend>Frame</legend><label><input type="radio" name="frame" value="oak" checked /><span>Oak</span></label><label><input type="radio" name="frame" value="black" /><span>Black</span></label><label><input type="radio" name="frame" value="none" /><span>No frame</span></label></fieldset>
@@ -78,6 +77,7 @@
 <li><a class="card" href="/posters/yonge-eglinton"><span class="frame"><img src="/img/posters/yonge-eglinton-640.jpg" alt="Yonge-Eglinton map poster: every building in the Toronto neighbourhood, coloured by the year it was built" width="640" height="800" loading=lazy /></span><b>Yonge-Eglinton</b></a></li>
 <li><a class="card" href="/posters/yonge-st-clair"><span class="frame"><img src="/img/posters/yonge-st-clair-640.jpg" alt="Yonge-St.Clair map poster: every building in the Toronto neighbourhood, coloured by the year it was built" width="640" height="800" loading=lazy /></span><b>Yonge-St.Clair</b></a></li>
 </ul>
+<footer class="foot"><a href="/sources">Sources</a><a href="/privacy">Privacy</a><a href="/terms">Terms</a><a href="mailto:hi@torontothroughtime.com">Report a bug</a></footer>
 <script>
 function frame(value) {
   document.body.dataset.frame = value;

@@ -165,6 +165,8 @@ function writeHash() {
 
 const map = new maplibregl.Map({
   container: "map",
+  // the credits are in the bar at the bottom (© OpenStreetMap) and on the sources page
+  attributionControl: false,
   // No modern base map: only the ground and today's water come from the map tiles. Streets,
   // names and the old shore are our own dated layers, added in addMapLayers().
   style: {

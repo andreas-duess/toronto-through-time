@@ -18,12 +18,11 @@
 <script src="/consent.js" defer></script>
 </head>
 <body class="shop" data-frame="oak">
-<nav><a href="/">Toronto Through Time</a><a href="/posters">Posters</a><a href="/methodology">How it was made</a><a href="/sources">Sources</a><a href="/privacy">Privacy</a><a href="/terms">Terms</a></nav>
+<nav class="top"><a class="mark" href="/">Toronto Through Time</a><a href="/posters" aria-current="page">Posters</a><a href="/methodology">How it was made</a></nav>
 <p class="back"><a href="/posters">All Toronto neighbourhood posters</a></p>
 <main class="poster">
 <div class="frame"><img src="/img/posters/parkdale-1600.jpg" alt="Parkdale map poster: every building in the Toronto neighbourhood from above, coloured by the year it was built" width="1600" height="2000" /></div>
 <div class="buy">
-<p class="notice">A preview. Ordering is not open yet.</p>
 <h1>Parkdale map poster</h1>
 <p>A map of Parkdale, Toronto, with all 3,408 of its buildings drawn from above. Each one is coloured by the year it was built, from dark red for the oldest to blue for the newest. The oldest building on it dates from 1878. The largest share, 39%, went up between 1900 and 1924.</p>
 <fieldset class="frames"><legend>Frame</legend><label><input type="radio" name="frame" value="oak" checked /><span>Oak</span></label><label><input type="radio" name="frame" value="black" /><span>Black</span></label><label><input type="radio" name="frame" value="none" /><span>No frame</span></label></fieldset>
@@ -33,6 +32,7 @@
 </div>
 </main>
 <p class="turn"><a href="/posters/palmerston-little-italy">← Palmerston-Little Italy</a><a href="/posters/playter-estates-danforth">Playter Estates-Danforth →</a></p>
+<footer class="foot"><a href="/sources">Sources</a><a href="/privacy">Privacy</a><a href="/terms">Terms</a><a href="mailto:hi@torontothroughtime.com">Report a bug</a></footer>
 <script>
 function frame(value) {
   document.body.dataset.frame = value;

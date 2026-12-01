@@ -1,7 +1,6 @@
 /* The poster shop (posters.html, written by pipeline/shop.py). On top of site.css. */
-body.shop { max-width: 1240px; background: #efede8; }
+body.shop { max-width: 1240px; }
 .shop header { max-width: 720px; }
-.shop .notice { display: inline-block; background: #18181b; color: #fff; font-size: 13px; padding: 4px 12px; border-radius: 999px; margin: 0 0 18px; }
 .shop fieldset { border: 0; padding: 0; margin: 22px 0 0; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .shop legend { float: left; font-size: 12px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: #52525b; margin-right: 6px; padding: 0; }
 .shop fieldset label { cursor: pointer; }
