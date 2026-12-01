@@ -206,23 +206,21 @@ SHOWN = ["Parkdale", "The Beaches", "Annex", "Junction Area"]   # the posters sh
 # realtor gifts 210 · new homeowner gift 110 · realtor closing gifts 70 · real estate closing gifts 70
 QUESTIONS = [
     ("Is my client's house on the poster?",
-     "Every building that stands in the neighbourhood today is on the poster. A house finished in the last year or two may be missing."),
-    ("How do you know when each house was built?",
-     "About one building in seven has a year on record, from the city's heritage list, building permits or apartment records. "
-     "The rest are best guesses, usually right to within ten years."),
-    ("What if my client's neighbourhood is not on the list?",
-     "The posters cover the old City of Toronto so far. Etobicoke, York, North York, East York and Scarborough are not available yet."),
+     "Yes, if it is in one of the neighbourhoods listed above. A house finished in the last year or two may be missing."),
+    ("How do you know when a house was built?",
+     "For some buildings the year is written down in a city record, a building permit or an article. "
+     "For most it is our best guess, based on how old the area is. A guess can be off by ten years or more."),
 ]
 
 
 def gifts(names):
     """The page for realtors: the posters as a closing gift."""
     title = "Realtor Closing Gifts in Toronto | Neighbourhood Map Posters"
-    description = ("A closing gift for Toronto home buyers: a framed map poster of their new neighbourhood, with every building coloured by the year it was built. "
-                   f"{len(names)} neighbourhoods.")
+    description = ("Closing gifts for Toronto home buyers: a framed poster of the neighbourhood they bought in, every building coloured by the year it was built. "
+                   "Also a new home or housewarming gift.")
     cards = "\n".join(
         f'<li><a class="card" href="/posters/{poster.slug(n)}"><span class="frame"><img src="/img/posters/{poster.slug(n)}-{SMALL}.jpg" '
-        f'alt="{place(n)} map poster, a closing gift for a home buyer in {place(n)}, Toronto" width="{SMALL}" height="{SMALL * 5 // 4}" /></span><b>{place(n)}</b></a></li>'
+        f'alt="Poster of {place(n)}, Toronto" width="{SMALL}" height="{SMALL * 5 // 4}" /></span><b>{place(n)}</b></a></li>'
         for n in SHOWN)
     links = ", ".join(f'<a href="/posters/{poster.slug(n)}">{place(n)}</a>' for n in names)
     sizes = " or ".join(dict.fromkeys(size for what, size, _ in OFFER if what == "Framed"))
@@ -231,27 +229,22 @@ def gifts(names):
     questions = "\n".join(f"<h3>{html.escape(q)}</h3>\n<p>{html.escape(a)}</p>" for q, a in QUESTIONS)
     return head(title, description, GIFTS, f"/img/posters/parkdale-{LARGE}.jpg",
                 f'<script type="application/ld+json">{json.dumps(data, ensure_ascii=False)}</script>\n') + f"""<header>
-<h1>Realtor closing gifts for Toronto home buyers</h1>
-<p class="lede">A framed map poster of the neighbourhood your client has just bought in. Every building is on it, coloured by the year it was built, so they can find their new house and see how old the street around it is.</p>
+<h1>Realtor closing gifts: Toronto neighbourhood posters</h1>
+<p class="lede">A framed poster of the neighbourhood your client bought in. Every building is coloured by the year it was built. Red is oldest, blue is newest.</p>
 {frames()}
 </header>
 <ul class="wall four">
 {cards}
 </ul>
 <section class="text">
-<h2>What the gift is</h2>
-<p>Each poster shows one Toronto neighbourhood from above. The oldest buildings are red and the newest are blue. It comes framed in oak or black, at {sizes}, or as a print without a frame.</p>
-<h2>Why realtors give it</h2>
-<ul>
-<li>It is about the place your client chose. Their house and their street are on it.</li>
-<li>It suits any buyer as a new home gift or a housewarming gift: a first condo, a family house, a move across town.</li>
-<li>It is made to hang on a wall and keep.</li>
-</ul>
-<h2>{len(names)} Toronto neighbourhoods</h2>
-<p>There is a poster for each of these neighbourhoods of the old City of Toronto: {links}.</p>
+<h2>The poster</h2>
+<p>Framed in oak or black, {sizes}. Also sold as a print without a frame. Every poster of a neighbourhood is the same: we don't mark the house or add a name.</p>
+<h2>Neighbourhoods</h2>
+<p>There are {len(names)}, all in the old City of Toronto: {links}.</p>
+<p>Etobicoke, York, North York, East York and Scarborough are not available.</p>
 <p><a href="/posters">See all the posters</a></p>
-<h2>How to order</h2>
-<p>Ordering opens soon. To be told when it does, or to ask about gifts for several clients, write to <a href="mailto:hi@torontothroughtime.com">hi@torontothroughtime.com</a>.</p>
+<h2>Ordering</h2>
+<p>Ordering is not open yet. Write to <a href="mailto:hi@torontothroughtime.com">hi@torontothroughtime.com</a> and we'll tell you when it is. Use the same address if you want posters for several clients.</p>
 <h2>Questions</h2>
 {questions}
 <p><a href="/methodology">How the years were found</a></p>
