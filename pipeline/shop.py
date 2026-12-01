@@ -1,5 +1,6 @@
 """The poster shop: web/public/posters.html, a page for each poster (web/public/posters/<name>.html)
-and the pictures on them (web/public/img/posters/). Also lists the pages in sitemap.xml.
+the page for realtors (web/public/realtor-closing-gifts.html, gifts() below) and the pictures on them
+(web/public/img/posters/). Also lists the pages in sitemap.xml.
 
 One poster for each neighbourhood of the old city that pipeline/poster.py has drawn (the smooth
 scale on black, posters/<name>.png), shown in a frame. The frame is drawn by the page, so one
@@ -199,12 +200,75 @@ def one(name, area, before, after):
 """
 
 
+GIFTS = "/realtor-closing-gifts"   # the page for realtors; in the sitemap, linked from no other page
+SHOWN = ["Parkdale", "The Beaches", "Annex", "Junction Area"]   # the posters shown on it
+# searches a month in Canada (DataForSEO, 1 December 2026): housewarming gift 9,900 · new home gift 1,000 ·
+# realtor gifts 210 · new homeowner gift 110 · realtor closing gifts 70 · real estate closing gifts 70
+QUESTIONS = [
+    ("Is my client's house on the poster?",
+     "Every building that stands in the neighbourhood today is on the poster. A house finished in the last year or two may be missing."),
+    ("How do you know when each house was built?",
+     "About one building in seven has a year on record, from the city's heritage list, building permits or apartment records. "
+     "The rest are best guesses, usually right to within ten years."),
+    ("What if my client's neighbourhood is not on the list?",
+     "The posters cover the old City of Toronto so far. Etobicoke, York, North York, East York and Scarborough are not available yet."),
+]
+
+
+def gifts(names):
+    """The page for realtors: the posters as a closing gift."""
+    title = "Realtor Closing Gifts in Toronto | Neighbourhood Map Posters"
+    description = ("A closing gift for Toronto home buyers: a framed map poster of their new neighbourhood, with every building coloured by the year it was built. "
+                   f"{len(names)} neighbourhoods.")
+    cards = "\n".join(
+        f'<li><a class="card" href="/posters/{poster.slug(n)}"><span class="frame"><img src="/img/posters/{poster.slug(n)}-{SMALL}.jpg" '
+        f'alt="{place(n)} map poster, a closing gift for a home buyer in {place(n)}, Toronto" width="{SMALL}" height="{SMALL * 5 // 4}" /></span><b>{place(n)}</b></a></li>'
+        for n in SHOWN)
+    links = ", ".join(f'<a href="/posters/{poster.slug(n)}">{place(n)}</a>' for n in names)
+    sizes = " or ".join(dict.fromkeys(size for what, size, _ in OFFER if what == "Framed"))
+    data = {"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [
+        {"@type": "Question", "name": q, "acceptedAnswer": {"@type": "Answer", "text": a}} for q, a in QUESTIONS]}
+    questions = "\n".join(f"<h3>{html.escape(q)}</h3>\n<p>{html.escape(a)}</p>" for q, a in QUESTIONS)
+    return head(title, description, GIFTS, f"/img/posters/parkdale-{LARGE}.jpg",
+                f'<script type="application/ld+json">{json.dumps(data, ensure_ascii=False)}</script>\n') + f"""<header>
+<h1>Realtor closing gifts for Toronto home buyers</h1>
+<p class="lede">A framed map poster of the neighbourhood your client has just bought in. Every building is on it, coloured by the year it was built, so they can find their new house and see how old the street around it is.</p>
+{frames()}
+</header>
+<ul class="wall four">
+{cards}
+</ul>
+<section class="text">
+<h2>What the gift is</h2>
+<p>Each poster shows one Toronto neighbourhood from above. The oldest buildings are red and the newest are blue. It comes framed in oak or black, at {sizes}, or as a print without a frame.</p>
+<h2>Why realtors give it</h2>
+<ul>
+<li>It is about the place your client chose. Their house and their street are on it.</li>
+<li>It suits any buyer as a new home gift or a housewarming gift: a first condo, a family house, a move across town.</li>
+<li>It is made to hang on a wall and keep.</li>
+</ul>
+<h2>{len(names)} Toronto neighbourhoods</h2>
+<p>There is a poster for each of these neighbourhoods of the old City of Toronto: {links}.</p>
+<p><a href="/posters">See all the posters</a></p>
+<h2>How to order</h2>
+<p>Ordering opens soon. To be told when it does, or to ask about gifts for several clients, write to <a href="mailto:hi@torontothroughtime.com">hi@torontothroughtime.com</a>.</p>
+<h2>Questions</h2>
+{questions}
+<p><a href="/methodology">How the years were found</a></p>
+</section>
+{FOOT}
+{SCRIPT}
+</body>
+</html>
+"""
+
+
 def sitemap(names):
     """Put the shop's pages in sitemap.xml, in place of any that are there."""
     path = WEB / "sitemap.xml"
-    kept = [line for line in path.read_text().splitlines() if "/posters" not in line and "</urlset>" not in line]
+    kept = [line for line in path.read_text().splitlines() if "/posters" not in line and GIFTS not in line and "</urlset>" not in line]
     today = datetime.date.today().isoformat()
-    pages = ["/posters"] + [f"/posters/{poster.slug(n)}" for n in names]
+    pages = ["/posters", GIFTS] + [f"/posters/{poster.slug(n)}" for n in names]
     path.write_text("\n".join(kept + [f"  <url><loc>{SITE}{p}</loc><lastmod>{today}</lastmod></url>" for p in pages] + ["</urlset>"]) + "\n")
 
 
@@ -220,6 +284,7 @@ if __name__ == "__main__":
         old.unlink()
     for i, name in enumerate(names):
         (pages / f"{poster.slug(name)}.html").write_text(one(name, areas[name], names[i - 1], names[(i + 1) % len(names)]))
+    (WEB / f"{GIFTS[1:]}.html").write_text(gifts(names))
     sitemap(names)
     size = sum(f.stat().st_size for f in PICTURES.glob("*.jpg"))
     print(f"wrote posters.html and {len(names)} poster pages; pictures {size / 1e6:.1f} MB", flush=True)

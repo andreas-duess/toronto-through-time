@@ -10,6 +10,12 @@ body.shop { max-width: 1240px; }
 .shop fieldset input:focus-visible + span { outline: 2px solid #c2410c; outline-offset: 2px; }
 
 .wall { list-style: none; padding: 0; margin: 48px 0 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 56px 40px; }
+.wall.four { grid-template-columns: repeat(4, minmax(0, 1fr)); max-width: 1040px; }
+.shop .text { max-width: 720px; margin-top: 72px; }
+.shop .text h3 { font-size: 16px; font-weight: 600; margin: 24px 0 4px; }
+.shop .text h3 + p { margin-top: 0; }
+.shop .text ul { padding-left: 20px; }
+@media (max-width: 720px) { .wall.four { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .card { display: block; text-decoration: none; text-align: center; }
 .card b { display: block; margin-top: 20px; font-size: 16px; font-weight: 600; color: #18181b; }
 .card:focus-visible .frame { outline: 2px solid #c2410c; outline-offset: 4px; }
