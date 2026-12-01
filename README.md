@@ -49,6 +49,12 @@ uv run --with geopandas --with pillow pipeline/figures.py   # pictures of the so
 uv run pipeline/pack.py        # last: small copies of the building files for the page
 ```
 
+## Posters
+
+`pipeline/poster.py` draws a neighbourhood as a poster, every building coloured by its year
+(print files in `posters/`, not in git); `pipeline/shop.py` writes the shop page,
+`web/public/posters.html`, from them. The commands and options are in `posters/HOW TO MAKE THESE.txt`.
+
 ## How a building gets its year
 
 Toronto has no public year-built record, so `pipeline/build.py` takes the best

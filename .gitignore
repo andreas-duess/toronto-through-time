@@ -6,3 +6,6 @@ web/dist/
 __pycache__/
 data/interim/plans/
 .wrangler/
+# poster print files (pipeline/poster.py makes them again)
+posters/**/*.png
+posters/**/*.pdf

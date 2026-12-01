@@ -1,0 +1,159 @@
+NEIGHBOURHOOD POSTERS: HOW TO MAKE THEM
+Written 1 December 2026.
+
+Each picture shows one Toronto neighbourhood from above, every building
+coloured by the year it was built. The years are the ones Toronto Through Time
+already has, so the map's data has to be built first (see README.md one folder up).
+
+The script is pipeline/poster.py. Run everything from the project folder:
+
+    cd ~/Developer/Personal/toronto-through-time
+
+
+WHAT IS IN THIS FOLDER
+
+Three versions of each neighbourhood, each as a PNG and a PDF:
+
+    <name>-6-colours         six flat colours on black. For screen printing.
+    <name>-6-colours-clear   the same with no background. For T-shirts: the
+                             shirt is the background. Lettering is white, so
+                             it needs a dark shirt.
+    <name>                   smooth colour scale on black. For posters, mugs
+                             and any digital print.
+
+PNG: 5400 x 6750 pixels, which is 18 x 22.5 inches at 300 dpi.
+PDF: shapes, not pixels. Sharp at any size. Send this one to a printer.
+
+
+THE COMMANDS
+
+One neighbourhood, all three versions:
+
+    uv run --with matplotlib pipeline/poster.py "Parkdale" --steps 6 --ground black clear
+    uv run --with matplotlib pipeline/poster.py "Parkdale"
+
+Every neighbourhood of the old City of Toronto (51 of them, about five minutes):
+
+    uv run --with matplotlib pipeline/poster.py --old-city --steps 6 --ground black clear
+    uv run --with matplotlib pipeline/poster.py --old-city
+
+The names it knows (the City's 158 neighbourhoods, plus our own):
+
+    uv run --with matplotlib pipeline/poster.py --list
+
+Running a command again replaces the files of the same name.
+
+
+OPTIONS
+
+    --steps 6        Six flat colours. Leave it out for the smooth scale.
+                     Other numbers work (4, 5) but then the neighbourhood gets
+                     its own year breaks, not the shared ones.
+    --ground ...     Background: black, navy, forest, charcoal, burgundy, clear.
+                     Several at once gives one file each.
+    --font ...       futura (the one we chose), futura-condensed, avenir,
+                     helvetica, din.
+    --from 1900 --to 2000
+                     Give one poster its own scale. Without these, every
+                     poster has the same scale.
+    --old-city       Every old-city neighbourhood, in place of naming them.
+
+
+THE COLOURS
+
+Every poster uses the same scale, so a colour means the same years on all of
+them and a printer can use the same six inks for the whole set.
+
+Six flat colours, changing at 1900, 1925, 1950, 1975 and 2000:
+    red         before 1900
+    orange      1900 to 1924
+    yellow      1925 to 1949
+    pale green  1950 to 1974
+    light blue  1975 to 1999
+    blue        2000 on
+The two end years in the legend are that neighbourhood's oldest and newest building.
+
+Smooth scale: 1875 to 2026. Anything older is the same dark red, and the
+legend then says "before 1875".
+
+To change the breaks or the colours: ERAS, SMOOTH and SCALE near the top of
+pipeline/poster.py.
+
+
+A NEIGHBOURHOOD THE CITY DOESN'T HAVE, OR A BETTER OUTLINE
+
+The City's outlines are sometimes wrong for a picture. Its "South Parkdale"
+stops at Queen Street and includes a strip of lakefront, so Parkdale has its
+own outline: data/manual/areas/parkdale.geojson (the lake to the railway, east
+of Roncesvalles Avenue).
+
+Any .geojson file in data/manual/areas/ with a "name" in its properties works
+by that name, the same way. That is how to fix the weak ones:
+    St Lawrence-East Bayfront-The Islands   the islands scatter it
+    South Riverdale                         the Port Lands shrink the houses
+    The Beaches                             a lakefront tail to the west
+    High Park-Swansea                       split in two by the park
+Ask Claude to draw the outline; say where it should stop.
+
+Cabbagetown is made the same way (data/manual/areas/cabbagetown.geojson: the
+City's "Cabbagetown-South St.James Town" east of Parliament Street).
+
+
+TITLES AND WHICH WAY IS UP
+
+A different title, or a title on two lines: TITLES near the top of
+pipeline/poster.py. "Junction Area" is printed as THE JUNCTION, and
+Corso Italia-Davenport, East End-Danforth, Harbourfront-CityPlace,
+High Park-Swansea, Kensington-Chinatown and Palmerston-Little Italy are split
+over two lines. The file takes the title's name (the-junction.png).
+
+Every poster is turned 16.4 degrees clockwise so the streets run straight up
+and across the page. Toronto's streets are that far off true north, so up on
+the poster is the way Yonge Street runs. TILT in pipeline/poster.py; 0 puts
+true north up again.
+
+
+THE SHOP PAGE
+
+web/public/posters.html shows every poster in a frame, for sale. It is written
+by a script, so don't edit it by hand:
+
+    uv run --with matplotlib --with pillow pipeline/shop.py
+
+Run it after making or changing posters. Sizes and prices are in OFFER at the
+top of pipeline/shop.py. Until LIVE there is set to True the page says ordering
+is not open and search engines are told to stay away. To look at it:
+
+    cd web && npm run dev      then open http://localhost:5173/posters.html
+
+A link to one poster: /posters#parkdale
+
+
+PRINTING NOTES
+
+- Screen printing needs the 6-colours version: six ink colours plus white for
+  the lettering, seven screens. The smooth version can't be screen printed
+  without halftones.
+- Send the printer the PDF of the -clear version.
+- The smallest garages are about 0.3 mm wide on a 12 inch wide shirt print,
+  near the limit for screen printing. If the printer objects, small buildings
+  can be left out (not built yet).
+- Mugs: this layout is upright (4:5), so it sits as a panel on one side. A wrap
+  right round the mug needs a wide layout, which isn't built yet.
+- The years are mostly estimates, good to about a decade. Fine for a poster;
+  don't promise anyone the exact year of their house.
+
+
+OUTLINES ONLY
+
+We tried buildings as outlines, white and coloured by year, and dropped them:
+thin lines carry little colour and may smudge in screen printing. They are in
+"outline experiements". To make more:
+
+    uv run --with matplotlib pipeline/poster.py "Parkdale" --outline black clear
+    uv run --with matplotlib pipeline/poster.py "Parkdale" --outline black --years --line 0.7
+
+(--line is the line's thickness, --no-title drops the name.)
+
+
+The fonts are the Mac's own (Futura and the others), so this runs on a Mac.
