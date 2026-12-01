@@ -3,7 +3,7 @@
   "compatibility_date": "2026-11-10",
   "main": "worker.js",
   // static files are served without running the Worker; only these paths go through it
-  "assets": { "directory": "./dist", "binding": "ASSETS", "run_worker_first": ["/photos/*", "/geo", "/planes", "/report"] },
+  "assets": { "directory": "./dist", "binding": "ASSETS", "run_worker_first": ["/photos/*", "/geo", "/planes", "/roads", "/report"] },
   // where "Report a bug" notes go: an address verified under Email Routing for the domain
   "send_email": [{ "name": "MAIL", "destination_address": "andreas@duess.com" }],
   "vars": { "REPORT_TO": "andreas@duess.com" },

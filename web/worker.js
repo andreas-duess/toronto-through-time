@@ -66,6 +66,42 @@ export default {
       }
       return hit;
     }
+    // Road closures and lane restrictions (src/roads.js): the City of Toronto's live feed of road
+    // restrictions, asked at most every five minutes and cut down to what the page draws:
+    // { at: when the City was asked (ms), roads: [[name, closed (1) or lanes restricted (0), impact,
+    // whose work, starts (ms), ends (ms), hours, description, [[lon, lat], ...]], ...] }
+    if (url.pathname === "/roads") {
+      const key = new Request("https://torontothroughtime.com/roads");
+      let hit = await caches.default.match(key);
+      if (!hit) {
+        const r = await fetch("https://secure.toronto.ca/opendata/cart/road_restrictions/v3?format=json", { headers: { "user-agent": "torontothroughtime.com" } });
+        const list = r.ok ? (await r.json().catch(() => ({}))).Closure ?? [] : [];
+        // who is doing the work comes as a name, or as the start of a form's JSON with the name in it
+        const who = (s) => (String(s ?? "").match(/"Option":"([^"]+)"/)?.[1] ?? String(s ?? "")).replace(/^(Other|Unknown)$/, "");
+        const days = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
+        // the hours of the work in few words: the same hours on several days are said once
+        const hours = (c) => {
+          if (c.scheduleEveryday) return /^00:00-23:59$/.test(c.scheduleEveryday) ? "day and night" : `every day, ${c.scheduleEveryday}`;
+          const on = days.filter((d) => c["schedule" + d]);
+          if (!on.length) return c.workPeriod === "Continuous" ? "day and night" : "";
+          if (new Set(on.map((d) => c["schedule" + d])).size > 1) return on.map((d) => `${d} ${c["schedule" + d]}`).join(", ");
+          const which = on.length === 7 ? "every day" : on.length === 5 && on[4] === "Friday" ? "weekdays" : on.length === 2 && on[0] === "Saturday" ? "weekends" : on.join(", ");
+          return `${which}, ${c["schedule" + on[0]]}`;
+        };
+        const out = [];
+        for (const c of list) {
+          let path;
+          try { path = JSON.parse(`[${c.geoPolyline}]`); } catch { continue; }
+          if (!Array.isArray(path) || path.length < 2 || String(c.expired) === "1") continue;
+          out.push([c.name || c.road || "", c.type === "ROAD_CLOSED" ? 1 : 0, c.currImpact && c.currImpact !== "None" ? c.currImpact : c.maxImpact ?? "",
+            who(c.workEventType), Number(c.startTime), Number(c.endTime), hours(c),
+            String(c.description ?? "").replace(/^Toronto-TMC:\s*/, "").slice(0, 300), path.map(([lon, lat]) => [Math.round(lon * 1e5) / 1e5, Math.round(lat * 1e5) / 1e5])]);
+        }
+        hit = Response.json({ at: Date.now(), roads: out }, { headers: { "cache-control": "public, max-age=300" } });
+        if (r.ok && out.length) await caches.default.put(key, hit.clone());
+      }
+      return hit;
+    }
     return env.ASSETS.fetch(request);
   },
 };

@@ -36,6 +36,7 @@ uv run --no-project --python 3.12 --with fiona --with geopandas --with pyproj pi
 uv run --with rasterio --with pyogrio --with scipy pipeline/district.py ETOBICOKE   # a district outside the old city, dated (web/public/data/d/etobicoke/)
 # and the same for YORK, "NORTH YORK", "EAST YORK" and SCARBOROUGH (shapes.py --area first for each)
 uv run pipeline/chargers.py    # EV charging stations (needs ~/.config/secrets/NLR_API_KEY)
+uv run pipeline/applications.py   # open development applications (the Planned buildings layer); run again to bring it up to date
 uv run pipeline/airports.py    # runways and terminals of Pearson and the Island airport, for the live aircraft
 uv run --no-project --python 3.12 --with fiona --with geopandas --with pyproj pipeline/pearson.py   # Pearson's buildings from Mississauga's 3D model
 uv run pipeline/narrate.py     # the story read aloud (ElevenLabs), after any change to data/manual/story.csv

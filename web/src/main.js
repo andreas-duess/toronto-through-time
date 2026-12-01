@@ -1,7 +1,7 @@
 import maplibregl from "maplibre-gl";
 import { MapboxOverlay } from "@deck.gl/mapbox";
 import { COORDINATE_SYSTEM } from "@deck.gl/core";
-import { SolidPolygonLayer, IconLayer } from "@deck.gl/layers";
+import { SolidPolygonLayer, IconLayer, PathLayer } from "@deck.gl/layers";
 import { SimpleMeshLayer } from "@deck.gl/mesh-layers";
 import { TimeExtension } from "./time.js";
 import { landmarkParts, FACTS } from "./landmarks.js";
@@ -12,6 +12,7 @@ import { SunEffect, today, sunAt, clock } from "./sun.js";
 import { loadRoofs, roofMesh } from "./roofs.js";
 import { watchTransit, transitNow, transitName, boxMesh } from "./transit.js";
 import { watchBikes, bikeStations } from "./bikes.js";
+import { watchRoads, roadsNow } from "./roads.js";
 import { watchPlanes, planesNow, planeMesh } from "./planes.js";
 import { weather, watchWeather, fall } from "./weather.js";
 import { loadPhotos, photoPins, photo, cameraIcon } from "./photos.js";
@@ -204,7 +205,7 @@ map.on("moveend", () => { if (meta && districts.some((d) => state.year >= d.grou
 // the trees come and go with the zoom
 let treesOn = 0;
 let bikesShown = false;
-map.on("zoom", () => { if (meta && (districts.length || treeSets() !== treesOn || transitOn() || planesOn() || bikesOn() || bikesShown || photosShow.on || poppiesOn() || live.chargers)) render(); });
+map.on("zoom", () => { if (meta && (districts.length || treeSets() !== treesOn || transitOn() || planesOn() || bikesOn() || bikesShown || photosShow.on || poppiesOn() || live.chargers || live.plans || live.roads)) render(); });
 // and so do the batches of buildings, with the view
 let drawn = "";
 map.on("move", () => { if (buildings && drawnKey() !== drawn) render(); });
@@ -247,7 +248,7 @@ const TRUE_SIZE_ZOOM = 16;
 const STREETCAR = { size: [30, 2.5, 3.4], color: [200, 32, 38] };
 const BUS = { size: [12, 2.5, 3], color: [58, 74, 96] };
 // the switches of the two live layers in the panel
-const live = { transit: true, bikes: true, planes: true, weather: true, chargers: true, solid: true, relief: true };
+const live = { transit: true, bikes: true, planes: true, weather: true, chargers: true, solid: true, relief: true, plans: true, roads: true };
 const transitOn = () => live.transit && Boolean(meta) && state.year >= meta.lastYear - 0.05 && map.getZoom() >= TRANSIT_ZOOM && !document.hidden;
 function transitLayer() {
   const larger = Math.max(1, 2 ** (TRUE_SIZE_ZOOM - map.getZoom()) * 0.75);
@@ -669,6 +670,68 @@ function chargerLayer() {
   });
 }
 
+// Development applications that are open (pipeline/applications.py), in today's year: a purple
+// disc with a crane where something is proposed, larger the taller the proposal.
+// [lon, lat, address, kinds, status, year submitted, storeys, description, link to the City's file]
+const PLAN_ZOOM = 12.5;
+const PLAN_ICON = (() => {
+  const c = document.createElement("canvas");
+  c.width = c.height = 96;
+  const g = c.getContext("2d");
+  g.scale(1.5, 1.5);
+  g.beginPath(); g.arc(32, 32, 29, 0, 6.3); g.fillStyle = "#7c3aed"; g.fill();
+  g.lineWidth = 3; g.strokeStyle = "#fff"; g.stroke();
+  g.lineWidth = 3; g.lineCap = g.lineJoin = "round";
+  // a tower crane: mast, jib, counterweight, cable and hook
+  g.beginPath();
+  g.moveTo(26, 50); g.lineTo(26, 14); g.moveTo(16, 20); g.lineTo(50, 20); g.moveTo(26, 14); g.lineTo(44, 20);
+  g.moveTo(44, 20); g.lineTo(44, 34); g.moveTo(19, 50); g.lineTo(33, 50);
+  g.stroke();
+  g.fillStyle = "#fff"; g.fillRect(14, 20, 7, 7); g.fillRect(40, 34, 8, 6);
+  return c.toDataURL();
+})();
+let plans = null;   // { asOf, list }
+const plansOn = () => live.plans && plans && today_() && map.getZoom() >= PLAN_ZOOM;
+function planLayer() {
+  const size = Math.min(24, Math.max(9, 9 + (map.getZoom() - PLAN_ZOOM) * 4.5));
+  return new IconLayer({
+    id: "plans",
+    beforeId: map.getLayer("places-city") ? "places-city" : undefined,
+    data: plans.list,
+    iconAtlas: PLAN_ICON,
+    iconMapping: { plan: { x: 0, y: 0, width: 96, height: 96, anchorY: 96 } },
+    getIcon: () => "plan",
+    getPosition: (p) => [p[0], p[1], 0],
+    // from a house to a 60-storey tower: one to one and a half times the size
+    getSize: (p) => size * (1 + Math.min(p[6], 60) / 120),
+    updateTriggers: { getSize: size },
+    sizeUnits: "pixels",
+    // seen through the buildings: the place is often a building that stands today
+    parameters: { depthCompare: "always", depthWriteEnabled: false },
+    pickable: true,
+  });
+}
+
+// Road closures and lane restrictions in force now (roads.js), in today's year: a line along the
+// stretch of road, red where it is closed and amber where lanes are restricted.
+const ROAD_ZOOM = 11.5;
+const roadsOn = () => live.roads && today_() && map.getZoom() >= ROAD_ZOOM;
+function roadLayer() {
+  return new PathLayer({
+    id: "roads",
+    beforeId: map.getLayer("places-city") ? "places-city" : undefined,
+    data: roadsNow(),
+    getPath: (r) => r[8],
+    getColor: (r) => (r[1] ? [200, 30, 30, 235] : [245, 158, 11, 225]),
+    getWidth: (r) => (r[1] ? 7 : 5),
+    widthUnits: "pixels",
+    capRounded: true,
+    jointRounded: true,
+    parameters: { depthCompare: "always", depthWriteEnabled: false },
+    pickable: true,
+  });
+}
+
 // Today's weather, in today's year: cloud dims the sun, rain and snow fall over the map, and
 // lying snow whitens the ground and the sloped roofs.
 const SNOW = "#f4f5f3";
@@ -854,6 +917,7 @@ async function load() {
   fetchJson("pearson.json").then((p) => { pearson = p; render(); }).catch(() => {});
   loadDistricts(DATA, ["etobicoke", "york", "north_york", "east_york", "scarborough"]).then((d) => { districts = d; writeLegend(); render(); });
   fetchJson("chargers.json").then((c) => { chargers = c; render(); }).catch(() => {});
+  fetchJson("applications.json").then((p) => { plans = p; render(); }).catch(() => {});
   state.year = opened.year >= meta.firstYear && opened.year <= meta.lastYear ? opened.year : meta.firstYear;
   setupControls();
   render();
@@ -1348,9 +1412,10 @@ function render() {
   const solid = model || live.solid;
   $("solid").disabled = model;
   if (map.getLayer("relief")) map.setLayoutProperty("relief", "visibility", live.relief && model ? "visible" : "none");
-  overlay.setProps({ layers: [...(SHADOWS ? [groundLayer()] : []), ...(solid && lost ? lostLayers() : []), ...(solid ? buildingLayers() : []), ...(solid && roofs ? roofLayers() : []), ...(solid ? landmarkLayers() : []), ...(model && trees ? treeLayers() : []), ...(bikesOn() ? [bikeLayer()] : []), ...(chargersOn() ? [chargerLayer()] : []), ...(poppiesOn() ? [poppyLayer()] : []), ...(photosOn() ? [photoLayer()] : []), ...(solid ? districtLayers(model) : []), ...(solid && pearson && state.year >= meta.lastYear ? [pearsonLayer()] : []), ...(transitOn() ? [transitLayer()] : []), ...(planesOn() ? [planeLayer()] : [])] });
+  overlay.setProps({ layers: [...(SHADOWS ? [groundLayer()] : []), ...(solid && lost ? lostLayers() : []), ...(solid ? buildingLayers() : []), ...(solid && roofs ? roofLayers() : []), ...(solid ? landmarkLayers() : []), ...(model && trees ? treeLayers() : []), ...(roadsOn() ? [roadLayer()] : []), ...(bikesOn() ? [bikeLayer()] : []), ...(chargersOn() ? [chargerLayer()] : []), ...(plansOn() ? [planLayer()] : []), ...(poppiesOn() ? [poppyLayer()] : []), ...(photosOn() ? [photoLayer()] : []), ...(solid ? districtLayers(model) : []), ...(solid && pearson && state.year >= meta.lastYear ? [pearsonLayer()] : []), ...(transitOn() ? [transitLayer()] : []), ...(planesOn() ? [planeLayer()] : [])] });
   runTransit();
   watchBikes(bikesOn(), render);
+  watchRoads(roadsOn(), render);
   treesOn = treeSets();
   bikesShown = bikesOn();
   drawn = drawnKey();
@@ -1461,7 +1526,7 @@ function setupPanel() {
       about.setAttribute("aria-expanded", String(!more.hidden));
     });
   }
-  for (const key of ["transit", "bikes", "planes", "weather", "chargers", "solid", "relief"]) {
+  for (const key of ["transit", "bikes", "planes", "weather", "chargers", "solid", "relief", "plans", "roads"]) {
     $(key).addEventListener("click", () => {
       live[key] = !live[key];
       $(key).setAttribute("aria-pressed", String(live[key]));
@@ -1685,6 +1750,18 @@ function showBuilding(info) {
     const count = [slow ? `${slow} regular (Level 2)` : "", fast ? `${fast} fast` : ""].filter(Boolean).join(", ");
     return showInfo(name || "Charging station", [["Network", network === "Tesla" ? "Tesla Supercharger" : network], ["Address", address],
       ...(count ? [["Chargers", count]] : []), ...(plugs ? [["Plugs", plugs]] : []), ["Opened", year]]);
+  }
+  if (info.picked && info.layer?.id === "plans") {
+    const [, , address, kinds, status, year, storeys, text, link] = info.object;
+    return showInfo(address || "Development application", [["Status", status], ["Application", kinds], ...(year ? [["Submitted", year]] : []),
+      ...(storeys ? [["Height", `up to ${storeys} storeys`]] : []), ...(text ? [["", text]] : []),
+      ...(link ? [["", `<a href="${escapeHtml(link)}" target="_blank" rel="noopener">The City's file on this application</a>`]] : [])]);
+  }
+  if (info.picked && info.layer?.id === "roads") {
+    const [name, closed, impact, who, , ends, hours, text] = info.object;
+    const until = new Date(ends).toLocaleDateString("en-CA", { timeZone: "America/Toronto", day: "numeric", month: "long", year: "numeric" });
+    return showInfo(name, [["Now", closed ? "Road closed" : "Lanes restricted"], ...(impact ? [["Effect on traffic", impact]] : []),
+      ...(who ? [["Work by", who]] : []), ...(hours ? [["Hours", hours]] : []), ["Until", until], ...(text ? [["", text]] : [])]);
   }
   if (info.picked && info.layer?.id === "poppies") {
     return showInfo(info.object[2], [["", "Someone from this home died in the Second World War."],
