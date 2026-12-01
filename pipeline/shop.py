@@ -1,18 +1,29 @@
-"""The poster shop page: web/public/posters.html and the pictures on it (web/public/img/posters/).
+"""The poster shop: web/public/posters.html, a page for each poster (web/public/posters/<name>.html)
+and the pictures on them (web/public/img/posters/). Also lists the pages in sitemap.xml.
 
-One card for each neighbourhood of the old city that pipeline/poster.py has drawn (the smooth
+One poster for each neighbourhood of the old city that pipeline/poster.py has drawn (the smooth
 scale on black, posters/<name>.png), shown in a frame. The frame is drawn by the page, so one
-picture serves every frame colour.
+picture serves every frame colour. A poster's own page has a few sentences counted from the map's
+data here (buildings, oldest year, the years most of them are from) and a link to the place on the map.
 
-What is for sale, the sizes and the prices are in OFFER below. Ordering is not connected:
-the buttons do nothing yet, and the page says so and is kept out of search engines (LIVE).
+What is for sale, the sizes and the prices are in OFFER below. Ordering is not connected: the
+order button does nothing yet and the pages say so (OPEN).
+
+The wording for search engines (titles, descriptions, headings) follows what people in Canada
+type into Google, looked up with DataForSEO on 1 December 2026; searches a month:
+  toronto map 18,100 · toronto souvenirs 1,000 · toronto gifts / gifts from toronto 390 ·
+  toronto posters / prints 390 · toronto neighbourhood map / map of toronto neighbourhoods 390 ·
+  toronto home decor 390 · toronto art prints 320 · toronto wall art 260 ·
+  "<neighbourhood> map": high park 1,300, parkdale 90, cabbagetown 90, riverdale 70 and so on
 
 Run after poster.py: uv run --with matplotlib --with pillow pipeline/shop.py
 """
+import datetime
 import html
 import json
 import pathlib
 
+import numpy as np
 from PIL import Image
 
 import poster
@@ -20,8 +31,9 @@ import poster
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 WEB = ROOT / "web" / "public"
 PICTURES = WEB / "img" / "posters"
-SMALL, LARGE = 640, 1600  # pixels wide: on the card, and opened
-LIVE = False  # True once ordering works: drops the notice and lets search engines in
+SITE = "https://torontothroughtime.com"
+SMALL, LARGE = 640, 1600  # pixels wide: on the wall, and on a poster's own page
+OPEN = False  # True once ordering works: drops the notice and wakes the order button
 
 # (what, size, price in Canadian dollars; 0 = not set). The first is the one a poster opens on.
 # Sizes and frames are what Printful makes in Canada for a 4:5 picture (looked up 1 December 2026):
@@ -30,12 +42,37 @@ LIVE = False  # True once ordering works: drops the notice and lets search engin
 # print, shipping, HST and card fees (about $122). A proposal, not a decision.
 OFFER = [("Framed", "16 × 20 in", 215), ("Framed", "8 × 10 in", 0), ("Print only", "16 × 20 in", 0)]
 FRAMES = [("oak", "Oak"), ("black", "Black"), ("none", "No frame")]
+NAV = ('<nav><a href="/">Toronto Through Time</a><a href="/posters">Posters</a><a href="/methodology">How it was made</a>'
+       '<a href="/sources">Sources</a><a href="/privacy">Privacy</a><a href="/terms">Terms</a></nav>')
+# the script of every shop page: the frame chosen on one page is the frame on the next
+SCRIPT = """<script>
+function frame(value) {
+  document.body.dataset.frame = value;
+  for (const input of document.querySelectorAll(".frames input")) input.checked = input.value === value;
+  // without a frame only the print can be had, with one only the framed
+  const offers = document.querySelector(".offers");
+  if (offers) {
+    let first = null;
+    for (const label of offers.querySelectorAll("label")) {
+      const show = label.textContent.startsWith("Framed") === (value !== "none");
+      label.hidden = !show;
+      if (show && !first) first = label.querySelector("input");
+    }
+    if (first && offers.querySelector("input:checked").closest("label").hidden) first.checked = true;
+  }
+  try { sessionStorage.setItem("frame", value); } catch (e) {}
+}
+document.addEventListener("change", e => { if (e.target.closest(".frames")) frame(e.target.value); });
+let chosen = null;
+try { chosen = sessionStorage.getItem("frame"); } catch (e) {}
+frame(document.querySelector('.frames input[value="' + chosen + '"]') ? chosen : document.body.dataset.frame);
+</script>"""
 
 Image.MAX_IMAGE_PIXELS = None
 
 
 def pictures(slug):
-    """The two sizes of one poster for the page, made once."""
+    """The two sizes of one poster for the pages, made once."""
     PICTURES.mkdir(parents=True, exist_ok=True)
     source = poster.OUT / f"{slug}.png"
     for width in (SMALL, LARGE):
@@ -49,102 +86,142 @@ def price(dollars):
     return f"${dollars}" if dollars else "Price to come"
 
 
-def card(name):
-    slug = poster.slug(name)
-    pictures(slug)
-    title = html.escape(poster.TITLES.get(name, name).replace("\n", "-"))
-    return (f'<li><button class="card" data-slug="{slug}" data-title="{title}">'
-            f'<span class="frame"><img src="/img/posters/{slug}-{SMALL}.jpg" alt="Poster of {title}: its buildings from above, coloured by the year each was built" '
-            f'width="{SMALL}" height="{SMALL * 5 // 4}" loading="lazy" /></span>'
-            f'<b>{title}</b></button></li>')
+def frames():
+    return ('<fieldset class="frames"><legend>Frame</legend>'
+            + "".join(f'<label><input type="radio" name="frame" value="{key}"{" checked" if i == 0 else ""} /><span>{label}</span></label>'
+                      for i, (key, label) in enumerate(FRAMES)) + "</fieldset>")
 
 
-def page(cards):
-    what, size, dollars = OFFER[0]
-    frames = "".join(f'<label><input type="radio" name="frame" value="{key}"{" checked" if i == 0 else ""} /><span>{label}</span></label>'
-                     for i, (key, label) in enumerate(FRAMES))
-    options = "".join(f'<label><input type="radio" name="offer" value="{i}"{" checked" if i == 0 else ""} /><span>{w}, {s}</span><i>{price(d)}</i></label>'
-                      for i, (w, s, d) in enumerate(OFFER))
-    notice = "" if LIVE else '<p class="notice">A preview. Ordering is not open yet.</p>'
-    robots = "" if LIVE else '<meta name="robots" content="noindex" />\n'
+def head(title, description, path, picture, extra=""):
     return f"""<!doctype html>
-<html lang="en">
+<html lang="en-CA">
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>Toronto neighbourhood posters: every building by the year it was built</title>
-<meta name="description" content="Posters of {len(cards)} Toronto neighbourhoods, from High Park to the Beaches. Every building is drawn from above and coloured by the year it was built." />
-<link rel="canonical" href="https://torontothroughtime.com/posters" />
-{robots}<link rel="stylesheet" href="/site.css" />
+<title>{title}</title>
+<meta name="description" content="{description}" />
+<link rel="canonical" href="{SITE}{path}" />
+<meta property="og:type" content="website" />
+<meta property="og:url" content="{SITE}{path}" />
+<meta property="og:title" content="{title}" />
+<meta property="og:description" content="{description}" />
+<meta property="og:image" content="{SITE}{picture}" />
+<meta name="twitter:card" content="summary_large_image" />
+{extra}<link rel="stylesheet" href="/site.css" />
 <link rel="stylesheet" href="/posters.css" />
 <script src="/consent.js" defer></script>
 </head>
 <body class="shop" data-frame="{FRAMES[0][0]}">
-<nav><a href="/">Toronto Through Time</a><a href="/posters">Posters</a><a href="/methodology">How it was made</a><a href="/sources">Sources</a><a href="/privacy">Privacy</a><a href="/terms">Terms</a></nav>
-<header>
-{notice}
-<h1>Toronto neighbourhood posters</h1>
-<p class="lede">Every building in the neighbourhood, drawn from above and coloured by the year it was built. Red is the oldest, blue the newest. {len(cards)} neighbourhoods of the old city, from High Park to the Beaches.</p>
-<fieldset class="frames"><legend>Frame</legend>{frames}</fieldset>
+{NAV}
+"""
+
+
+def notice():
+    return "" if OPEN else '<p class="notice">A preview. Ordering is not open yet.</p>\n'
+
+
+def place(name):
+    """The name as it is written in a sentence."""
+    return html.escape(poster.TITLES.get(name, name).replace("\n", "-"))
+
+
+def wall(names):
+    cards = "\n".join(
+        f'<li><a class="card" href="/posters/{poster.slug(n)}"><span class="frame"><img src="/img/posters/{poster.slug(n)}-{SMALL}.jpg" '
+        f'alt="{place(n)} map poster: every building in the Toronto neighbourhood, coloured by the year it was built" '
+        f'width="{SMALL}" height="{SMALL * 5 // 4}"{"" if i < 4 else " loading=lazy"} /></span><b>{place(n)}</b></a></li>'
+        for i, n in enumerate(names))
+    title = "Toronto Neighbourhood Map Posters | Toronto Art Prints &amp; Gifts"
+    description = (f"Map posters of {len(names)} Toronto neighbourhoods. Every building is coloured by the year it was built. "
+                   "Framed art prints for your wall, and a Toronto gift for anyone who loves their street.")
+    data = {"@context": "https://schema.org", "@type": "CollectionPage", "name": "Toronto neighbourhood map posters", "url": f"{SITE}/posters",
+            "description": description, "about": {"@type": "City", "name": "Toronto", "sameAs": "https://www.wikidata.org/wiki/Q172"},
+            "mainEntity": {"@type": "ItemList", "numberOfItems": len(names), "itemListElement": [
+                {"@type": "ListItem", "position": i + 1, "name": f"{html.unescape(place(n))} map poster", "url": f"{SITE}/posters/{poster.slug(n)}"}
+                for i, n in enumerate(names)]}}
+    return head(title, description, "/posters", f"/img/posters/parkdale-{LARGE}.jpg",
+                f'<script type="application/ld+json">{json.dumps(data, ensure_ascii=False)}</script>\n') + f"""<header>
+{notice()}<h1>Toronto neighbourhood map posters</h1>
+<p class="lede">Map posters of {len(names)} Toronto neighbourhoods, from High Park to the Beaches. Every building is drawn from above and coloured by the year it was built: red for the oldest, blue for the newest. Framed art prints for your own wall, or a Toronto gift for someone who loves their street.</p>
+{frames()}
 </header>
 <ul class="wall">
-{chr(10).join(cards)}
+{cards}
 </ul>
-<dialog id="poster">
-<button class="close" aria-label="Close">×</button>
-<div class="frame"><img alt="" width="{LARGE}" height="{LARGE * 5 // 4}" /></div>
-<div class="buy">
-<h2></h2>
-<fieldset class="frames"><legend>Frame</legend>{frames.replace('name="frame"', 'name="frame2"')}</fieldset>
-<fieldset class="offers"><legend>Size</legend>{options}</fieldset>
-<button class="order" disabled>{"Order" if LIVE else "Ordering opens soon"}</button>
-</div>
-</dialog>
-<script>
-const body = document.body, dialog = document.getElementById("poster");
-// one frame for the whole page: the choice on the wall and the one in the opened poster are the same
-function frame(value) {{
-  body.dataset.frame = value;
-  for (const input of document.querySelectorAll('.frames input')) input.checked = input.value === value;
-  // without a frame only the prints can be had, with one only the framed
-  const framed = value !== "none";
-  let first = null;
-  for (const label of dialog.querySelectorAll(".offers label")) {{
-    const show = label.textContent.startsWith("Framed") === framed;
-    label.hidden = !show;
-    if (show && !first) first = label.querySelector("input");
-  }}
-  if (first && dialog.querySelector(".offers input:checked").closest("label").hidden) first.checked = true;
-}}
-document.addEventListener("change", e => {{ if (e.target.closest(".frames")) frame(e.target.value); }});
-document.querySelector(".wall").addEventListener("click", e => {{
-  const card = e.target.closest(".card");
-  if (!card) return;
-  const img = dialog.querySelector("img");
-  img.src = "/img/posters/" + card.dataset.slug + "-{SMALL}.jpg";   // at once, then the sharp one
-  const sharp = new Image();
-  sharp.onload = () => {{ if (img.dataset.slug === card.dataset.slug) img.src = sharp.src; }};
-  img.dataset.slug = card.dataset.slug;
-  sharp.src = "/img/posters/" + card.dataset.slug + "-{LARGE}.jpg";
-  img.alt = "Poster of " + card.dataset.title;
-  dialog.querySelector("h2").textContent = card.dataset.title;
-  dialog.showModal();
-  history.replaceState(null, "", "#" + card.dataset.slug);
-}});
-dialog.addEventListener("close", () => history.replaceState(null, "", location.pathname));
-dialog.addEventListener("click", e => {{ if (e.target === dialog || e.target.closest(".close")) dialog.close(); }});
-frame(body.dataset.frame);
-// a link to one poster: /posters#parkdale
-if (location.hash.length > 1) document.querySelector('.card[data-slug="' + CSS.escape(location.hash.slice(1)) + '"]')?.click();
-</script>
+{SCRIPT}
 </body>
 </html>
 """
 
 
+def era(years):
+    """The stretch of years (as poster.ERAS cuts them) most of the buildings are from: its share and its words."""
+    edges = [0, *poster.ERAS, 9999]
+    counts, _ = np.histogram(years, edges)
+    i = int(counts.argmax())
+    words = ("went up before 1900" if i == 0 else f"have gone up since {edges[i]}" if i == len(counts) - 1
+             else f"went up between {edges[i]} and {edges[i + 1] - 1}")
+    return counts[i] / len(years), words
+
+
+def one(name, area, before, after):
+    """A poster's own page."""
+    slug, where = poster.slug(name), place(name)
+    _, years = poster.buildings(area)
+    share, words = era(years)
+    share = "Most of them" if share >= 0.5 else f"The largest share, {round(share * 100)}%,"
+    title = f"{where} Map Poster | Toronto Neighbourhood Art Print"
+    description = (f"A map poster of {where}, Toronto: all {len(years):,} buildings drawn from above and coloured by the year they were built. "
+                   "A framed art print for your wall or a Toronto gift.")
+    options = "".join(f'<label><input type="radio" name="offer" value="{i}"{" checked" if i == 0 else ""} /><span>{w}, {s}</span><i>{price(d)}</i></label>'
+                      for i, (w, s, d) in enumerate(OFFER))
+    data = {"@context": "https://schema.org", "@type": "VisualArtwork", "name": f"{html.unescape(where)} map poster", "url": f"{SITE}/posters/{slug}",
+            "image": f"{SITE}/img/posters/{slug}-{LARGE}.jpg", "description": html.unescape(description), "artform": "Poster", "artMedium": "Print",
+            "creator": {"@type": "Person", "name": "Andreas Duess", "url": "https://duess.com/"},
+            "about": {"@type": "Place", "name": f"{html.unescape(where)}, Toronto"},
+            "isPartOf": {"@type": "CollectionPage", "name": "Toronto neighbourhood map posters", "url": f"{SITE}/posters"}}
+    lon, lat = area.centroid.x, area.centroid.y
+    return head(title, description, f"/posters/{slug}", f"/img/posters/{slug}-{LARGE}.jpg",
+                f'<script type="application/ld+json">{json.dumps(data, ensure_ascii=False)}</script>\n') + f"""<p class="back"><a href="/posters">All Toronto neighbourhood posters</a></p>
+<main class="poster">
+<div class="frame"><img src="/img/posters/{slug}-{LARGE}.jpg" alt="{where} map poster: every building in the Toronto neighbourhood from above, coloured by the year it was built" width="{LARGE}" height="{LARGE * 5 // 4}" /></div>
+<div class="buy">
+{notice()}<h1>{where} map poster</h1>
+<p>A map of {where}, Toronto, with all {len(years):,} of its buildings drawn from above. Each one is coloured by the year it was built, from dark red for the oldest to blue for the newest. The oldest building on it dates from {int(years.min())}. {share} {words}.</p>
+{frames()}
+<fieldset class="offers"><legend>Size</legend>{options}</fieldset>
+<button class="order" disabled>{"Order" if OPEN else "Ordering opens soon"}</button>
+<p class="more"><a href="/#year=2026.0&amp;c={lon:.5f},{lat:.5f}&amp;z=14.50&amp;p=60&amp;b=10">See {where} on the map, from 1793 to today</a></p>
+</div>
+</main>
+<p class="turn"><a href="/posters/{poster.slug(before)}">← {place(before)}</a><a href="/posters/{poster.slug(after)}">{place(after)} →</a></p>
+{SCRIPT}
+</body>
+</html>
+"""
+
+
+def sitemap(names):
+    """Put the shop's pages in sitemap.xml, in place of any that are there."""
+    path = WEB / "sitemap.xml"
+    kept = [line for line in path.read_text().splitlines() if "/posters" not in line and "</urlset>" not in line]
+    today = datetime.date.today().isoformat()
+    pages = ["/posters"] + [f"/posters/{poster.slug(n)}" for n in names]
+    path.write_text("\n".join(kept + [f"  <url><loc>{SITE}{p}</loc><lastmod>{today}</lastmod></url>" for p in pages] + ["</urlset>"]) + "\n")
+
+
 if __name__ == "__main__":
     areas = poster.all_areas()
-    cards = [card(name) for name in sorted(poster.old_city_names(areas), key=lambda n: poster.TITLES.get(n, n).removeprefix("The "))]
-    (WEB / "posters.html").write_text(page(cards))
+    names = sorted(poster.old_city_names(areas), key=lambda n: poster.TITLES.get(n, n).removeprefix("The "))
+    for name in names:
+        pictures(poster.slug(name))
+    (WEB / "posters.html").write_text(wall(names))
+    pages = WEB / "posters"
+    pages.mkdir(exist_ok=True)
+    for old in pages.glob("*.html"):
+        old.unlink()
+    for i, name in enumerate(names):
+        (pages / f"{poster.slug(name)}.html").write_text(one(name, areas[name], names[i - 1], names[(i + 1) % len(names)]))
+    sitemap(names)
     size = sum(f.stat().st_size for f in PICTURES.glob("*.jpg"))
-    print(f"wrote posters.html: {len(cards)} posters, pictures {size / 1e6:.1f} MB", flush=True)
+    print(f"wrote posters.html and {len(names)} poster pages; pictures {size / 1e6:.1f} MB", flush=True)

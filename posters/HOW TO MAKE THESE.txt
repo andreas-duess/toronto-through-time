@@ -113,20 +113,32 @@ the poster is the way Yonge Street runs. TILT in pipeline/poster.py; 0 puts
 true north up again.
 
 
-THE SHOP PAGE
+THE SHOP PAGES
 
-web/public/posters.html shows every poster in a frame, for sale. It is written
-by a script, so don't edit it by hand:
+torontothroughtime.com/posters shows every poster in a frame, and each poster
+has a page of its own (torontothroughtime.com/posters/parkdale). They are all
+written by a script, so don't edit them by hand:
 
     uv run --with matplotlib --with pillow pipeline/shop.py
 
-Run it after making or changing posters. Sizes and prices are in OFFER at the
-top of pipeline/shop.py. Until LIVE there is set to True the page says ordering
-is not open and search engines are told to stay away. To look at it:
+Run it after making or changing posters. It also lists the pages in the
+sitemap. To change something, change pipeline/shop.py:
+    OFFER    sizes and prices
+    FRAMES   the frame colours
+    OPEN     False: the pages say ordering is not open and the order button is
+             off. True once ordering works.
+    wall()   the words on the main page
+    one()    the words on each poster's page
+
+The titles and headings use what people search for (toronto gifts, toronto
+posters, toronto neighbourhood map, "parkdale map"). The search numbers are at
+the top of pipeline/shop.py.
+
+To look at it before publishing:
 
     cd web && npm run dev      then open http://localhost:5173/posters.html
 
-A link to one poster: /posters#parkdale
+To publish: commit, push, then   cd web && npm run deploy
 
 
 PRINTING NOTES

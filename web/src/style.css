@@ -190,7 +190,7 @@ html, body {
 }
 #loading.done { display: none; }
 
-#sources-link, #comments-link, #method-link, #privacy-link, #terms-link { font-size: 13px; color: var(--muted); white-space: nowrap; text-decoration: none; }
+#sources-link, #comments-link, #method-link, #posters-link, #privacy-link, #terms-link { font-size: 13px; color: var(--muted); white-space: nowrap; text-decoration: none; }
 #controls a:hover { color: var(--ink); text-decoration: underline; }
 
 @media (max-width: 640px) {

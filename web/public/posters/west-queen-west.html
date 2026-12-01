@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en-CA">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>West Queen West Map Poster | Toronto Neighbourhood Art Print</title>
+<meta name="description" content="A map poster of West Queen West, Toronto: all 819 buildings drawn from above and coloured by the year they were built. A framed art print for your wall or a Toronto gift." />
+<link rel="canonical" href="https://torontothroughtime.com/posters/west-queen-west" />
+<meta property="og:type" content="website" />
+<meta property="og:url" content="https://torontothroughtime.com/posters/west-queen-west" />
+<meta property="og:title" content="West Queen West Map Poster | Toronto Neighbourhood Art Print" />
+<meta property="og:description" content="A map poster of West Queen West, Toronto: all 819 buildings drawn from above and coloured by the year they were built. A framed art print for your wall or a Toronto gift." />
+<meta property="og:image" content="https://torontothroughtime.com/img/posters/west-queen-west-1600.jpg" />
+<meta name="twitter:card" content="summary_large_image" />
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "VisualArtwork", "name": "West Queen West map poster", "url": "https://torontothroughtime.com/posters/west-queen-west", "image": "https://torontothroughtime.com/img/posters/west-queen-west-1600.jpg", "description": "A map poster of West Queen West, Toronto: all 819 buildings drawn from above and coloured by the year they were built. A framed art print for your wall or a Toronto gift.", "artform": "Poster", "artMedium": "Print", "creator": {"@type": "Person", "name": "Andreas Duess", "url": "https://duess.com/"}, "about": {"@type": "Place", "name": "West Queen West, Toronto"}, "isPartOf": {"@type": "CollectionPage", "name": "Toronto neighbourhood map posters", "url": "https://torontothroughtime.com/posters"}}</script>
+<link rel="stylesheet" href="/site.css" />
+<link rel="stylesheet" href="/posters.css" />
+<script src="/consent.js" defer></script>
+</head>
+<body class="shop" data-frame="oak">
+<nav><a href="/">Toronto Through Time</a><a href="/posters">Posters</a><a href="/methodology">How it was made</a><a href="/sources">Sources</a><a href="/privacy">Privacy</a><a href="/terms">Terms</a></nav>
+<p class="back"><a href="/posters">All Toronto neighbourhood posters</a></p>
+<main class="poster">
+<div class="frame"><img src="/img/posters/west-queen-west-1600.jpg" alt="West Queen West map poster: every building in the Toronto neighbourhood from above, coloured by the year it was built" width="1600" height="2000" /></div>
+<div class="buy">
+<p class="notice">A preview. Ordering is not open yet.</p>
+<h1>West Queen West map poster</h1>
+<p>A map of West Queen West, Toronto, with all 819 of its buildings drawn from above. Each one is coloured by the year it was built, from dark red for the oldest to blue for the newest. The oldest building on it dates from 1847. The largest share, 30%, went up between 1975 and 1999.</p>
+<fieldset class="frames"><legend>Frame</legend><label><input type="radio" name="frame" value="oak" checked /><span>Oak</span></label><label><input type="radio" name="frame" value="black" /><span>Black</span></label><label><input type="radio" name="frame" value="none" /><span>No frame</span></label></fieldset>
+<fieldset class="offers"><legend>Size</legend><label><input type="radio" name="offer" value="0" checked /><span>Framed, 16 × 20 in</span><i>$215</i></label><label><input type="radio" name="offer" value="1" /><span>Framed, 8 × 10 in</span><i>Price to come</i></label><label><input type="radio" name="offer" value="2" /><span>Print only, 16 × 20 in</span><i>Price to come</i></label></fieldset>
+<button class="order" disabled>Ordering opens soon</button>
+<p class="more"><a href="/#year=2026.0&amp;c=-79.41091,43.64293&amp;z=14.50&amp;p=60&amp;b=10">See West Queen West on the map, from 1793 to today</a></p>
+</div>
+</main>
+<p class="turn"><a href="/posters/wellington-place">← Wellington Place</a><a href="/posters/weston-pelham-park">Weston-Pelham Park →</a></p>
+<script>
+function frame(value) {
+  document.body.dataset.frame = value;
+  for (const input of document.querySelectorAll(".frames input")) input.checked = input.value === value;
+  // without a frame only the print can be had, with one only the framed
+  const offers = document.querySelector(".offers");
+  if (offers) {
+    let first = null;
+    for (const label of offers.querySelectorAll("label")) {
+      const show = label.textContent.startsWith("Framed") === (value !== "none");
+      label.hidden = !show;
+      if (show && !first) first = label.querySelector("input");
+    }
+    if (first && offers.querySelector("input:checked").closest("label").hidden) first.checked = true;
+  }
+  try { sessionStorage.setItem("frame", value); } catch (e) {}
+}
+document.addEventListener("change", e => { if (e.target.closest(".frames")) frame(e.target.value); });
+let chosen = null;
+try { chosen = sessionStorage.getItem("frame"); } catch (e) {}
+frame(document.querySelector('.frames input[value="' + chosen + '"]') ? chosen : document.body.dataset.frame);
+</script>
+</body>
+</html>
