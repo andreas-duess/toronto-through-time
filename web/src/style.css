@@ -199,7 +199,7 @@ nav.top .mark:hover { color: var(--ink); }
 }
 #loading.done { display: none; }
 
-#sources-link, #comments-link, #osm-link, #privacy-link, #terms-link { font-size: 13px; color: var(--muted); white-space: nowrap; text-decoration: none; }
+#sources-link, #comments-link, #privacy-link, #terms-link { font-size: 13px; color: var(--muted); white-space: nowrap; text-decoration: none; }
 #controls a:hover { color: var(--ink); text-decoration: underline; }
 
 @media (max-width: 640px) {
